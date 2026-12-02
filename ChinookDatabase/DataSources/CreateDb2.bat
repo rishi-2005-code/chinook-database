@@ -19,7 +19,7 @@ echo.
 echo 1. Run Chinook_Db2.sql
 echo 2. Exit
 echo.
-choice /c 123
+choice /c 12
 if (%ERRORLEVEL%)==(1) set SQLFILE=Chinook_Db2.sql
 if (%ERRORLEVEL%)==(2) goto END
 

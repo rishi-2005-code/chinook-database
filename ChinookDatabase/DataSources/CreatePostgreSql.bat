@@ -21,7 +21,7 @@ echo 2. Run Chinook_PostgreSql_AutoIncrementPKs.sql
 echo 3. Run Chinook_PostgreSql_SerialPKs.sql
 echo 4. Exit
 echo.
-choice /c 123
+choice /c 1234
 if (%ERRORLEVEL%)==(1) set SQLFILE=Chinook_PostgreSql.sql
 if (%ERRORLEVEL%)==(2) set SQLFILE=Chinook_PostgreSql_AutoIncrementPKs.sql
 if (%ERRORLEVEL%)==(3) set SQLFILE=Chinook_PostgreSql_SerialPKs.sql

@@ -372,7 +372,7 @@ echo <#= (i+1) #>. Run <#= GetFileName(items[i], items[i].ScriptFileExtension) #
 <# 		} #>
 echo <#= items.Count+1 #>. Exit
 echo.
-choice /c 123
+choice /c <#= string.Concat(Enumerable.Range(1, items.Count + 1)) #>
 <# 		for(int i=0; i<items.Count; i++) { #>
 if (%ERRORLEVEL%)==(<#= (i+1) #>) set SQLFILE=<#= GetFileName(items[i],items[i].ScriptFileExtension) #>
 <# 		} #>

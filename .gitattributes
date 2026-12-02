@@ -31,6 +31,7 @@
 *.ico binary
 *.dll binary
 *.exe binary
+*.sqlite binary
 *.zip binary
 *.7z binary
 *.tar binary

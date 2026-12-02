@@ -19,7 +19,7 @@ echo.
 echo 1. Run Chinook_Oracle.sql
 echo 2. Exit
 echo.
-choice /c 123
+choice /c 12
 if (%ERRORLEVEL%)==(1) set SQLFILE=Chinook_Oracle.sql
 if (%ERRORLEVEL%)==(2) goto END
 
