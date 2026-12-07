@@ -42,4 +42,22 @@ FROM Track t
 LEFT JOIN Genre g ON g.GenreId = t.GenreId
 LEFT JOIN InvoiceLine l ON l.TrackId = t.TrackId
 GROUP BY t.GenreId, g.Name;
+-- One row per acquisition cohort and observed activity month.
+CREATE VIEW IF NOT EXISTS AnalyticsCustomerRetention AS
+WITH activity AS (
+    SELECT DISTINCT CustomerId, strftime('%Y-%m', InvoiceDate) AS ActivityMonth
+    FROM Invoice WHERE strftime('%Y-%m', InvoiceDate) IS NOT NULL
+), acquisition AS (
+    SELECT CustomerId, MIN(ActivityMonth) AS CohortMonth FROM activity GROUP BY CustomerId
+), sizes AS (
+    SELECT CohortMonth, COUNT(*) AS CohortSize FROM acquisition GROUP BY CohortMonth
+)
+SELECT a.CohortMonth, t.ActivityMonth,
+       (CAST(substr(t.ActivityMonth,1,4) AS INTEGER)-CAST(substr(a.CohortMonth,1,4) AS INTEGER))*12
+       + CAST(substr(t.ActivityMonth,6,2) AS INTEGER)-CAST(substr(a.CohortMonth,6,2) AS INTEGER) AS MonthOffset,
+       s.CohortSize, COUNT(*) AS ActiveCustomers,
+       ROUND(100.0 * COUNT(*) / s.CohortSize, 2) AS RetentionPct
+FROM activity t JOIN acquisition a ON a.CustomerId=t.CustomerId
+JOIN sizes s ON s.CohortMonth=a.CohortMonth
+GROUP BY a.CohortMonth,t.ActivityMonth,s.CohortSize;
 COMMIT;

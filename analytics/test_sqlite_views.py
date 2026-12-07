@@ -65,6 +65,19 @@ class AnalyticsTests(unittest.TestCase):
             self.assertEqual(self.one(db,"SELECT GenreName FROM AnalyticsGenreSales WHERE GenreId IS NULL"),"(Unclassified)")
             self.assertLess(self.one(db,"SELECT SoldTracks FROM AnalyticsGenreSales WHERE GenreId IS NULL"),self.one(db,"SELECT CatalogTracks FROM AnalyticsGenreSales WHERE GenreId IS NULL"))
 
+    def test_cohort_retention(self):
+        for db in self.databases():
+            self.assertEqual(self.one(db,"SELECT COUNT(*) FROM AnalyticsCustomerRetention WHERE MonthOffset<0 OR ActiveCustomers>CohortSize"),0)
+            self.assertEqual(self.one(db,"SELECT COUNT(*) FROM AnalyticsCustomerRetention WHERE MonthOffset=0 AND RetentionPct<>100"),0)
+            self.assertEqual(self.one(db,"SELECT SUM(CohortSize) FROM AnalyticsCustomerRetention WHERE MonthOffset=0"),self.one(db,"SELECT COUNT(DISTINCT CustomerId) FROM Invoice"))
+
+    def test_cohort_deduplicates_repeat_invoices_and_handles_year_boundary(self):
+        for db in self.databases():
+            db.execute("INSERT INTO Customer(CustomerId,FirstName,LastName,Email) VALUES(9999,'Cohort','Test','cohort@example.invalid')")
+            db.executemany("INSERT INTO Invoice(InvoiceId,CustomerId,InvoiceDate,Total) VALUES(?,9999,?,0)",[(9998,'2030-12-01'),(9999,'2031-01-01'),(10000,'2031-01-05')])
+            rows=db.execute("SELECT MonthOffset,ActiveCustomers,RetentionPct FROM AnalyticsCustomerRetention WHERE CohortMonth='2030-12' ORDER BY MonthOffset").fetchall()
+            self.assertEqual(rows,[(0,1,100.0),(1,1,100.0)])
+
     def test_idempotent_install(self):
         for db in self.databases():
             before = self.one(db,"SELECT SUM(RevenueCents) FROM AnalyticsCustomerLifetime")
