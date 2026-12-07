@@ -1,0 +1,49 @@
+# SQLite analytics examples
+
+Install these optional views after creating a Chinook SQLite database. The views do not change the source data or generated schema.
+
+```sh
+sqlite3 Chinook.sqlite < ChinookDatabase/DataSources/Chinook_Sqlite.sql
+sqlite3 Chinook.sqlite < analytics/sqlite_views.sql
+sqlite3 -header -column Chinook.sqlite 'SELECT * FROM AnalyticsMonthlySales ORDER BY SalesMonth;'
+python3 -m unittest discover -s analytics -p 'test_*.py' -v
+```
+
+| View | Grain | Revenue basis |
+| --- | --- | --- |
+| AnalyticsInvoiceReconciliation | one row per invoice | invoice total vs. sum of lines |
+| AnalyticsCustomerLifetime | one row per customer, including non-buyers | invoice totals |
+| AnalyticsMonthlySales | one row per recorded month | invoice totals |
+| AnalyticsGenreSales | one row per genre represented in the track catalog, including null genres | line prices × quantities |
+
+Amounts are integer cents, assuming the sample dataset's two-decimal prices; divide by 100.0 for display. Invoice totals and line revenue are intentionally distinct measures. If edited data no longer reconciles, genre sales may not sum to invoice revenue. Months without invoices are not materialized; dates should follow Chinook's ISO-style timestamp format. A genre without catalog tracks is not represented. These are SQLite-specific examples, not replacements for the generated multi-engine scripts.
+
+## Questions to explore
+
+```sql
+-- Highest-spending customers (stable tie-break).
+SELECT CustomerId, FirstName, LastName, RevenueCents / 100.0 AS Revenue
+FROM AnalyticsCustomerLifetime
+ORDER BY RevenueCents DESC, CustomerId LIMIT 10;
+
+-- Audit discrepancies, including invoices with no lines.
+SELECT * FROM AnalyticsInvoiceReconciliation
+WHERE DifferenceCents <> 0 OR LineCount = 0;
+
+-- Catalog conversion by genre.
+SELECT GenreName, SoldTracks, CatalogTracks,
+       ROUND(100.0 * SoldTracks / NULLIF(CatalogTracks,0), 2) AS SoldPct
+FROM AnalyticsGenreSales ORDER BY SoldPct DESC, GenreId;
+
+-- Revenue change vs. preceding recorded month (not necessarily calendar-adjacent).
+WITH monthly AS (
+    SELECT SalesMonth, RevenueCents,
+           LAG(RevenueCents) OVER (ORDER BY SalesMonth) AS PreviousCents
+    FROM AnalyticsMonthlySales
+)
+SELECT SalesMonth, RevenueCents / 100.0 AS Revenue,
+       ROUND(100.0 * (RevenueCents - PreviousCents) / NULLIF(PreviousCents,0), 2) AS ChangePct
+FROM monthly ORDER BY SalesMonth;
+```
+
+Installation is repeatable. To update view definitions in a modified copy, drop the four Analytics views first, then rerun the SQL. The tests use fresh in-memory databases for both SQLite primary-key variants.

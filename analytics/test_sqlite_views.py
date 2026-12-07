@@ -1,0 +1,75 @@
+"""Verify optional analytics against both generated Chinook SQLite variants."""
+import sqlite3
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA = ROOT / "ChinookDatabase" / "DataSources"
+ANALYTICS = (ROOT / "analytics" / "sqlite_views.sql").read_text(encoding="utf-8")
+VARIANTS = ("Chinook_Sqlite.sql", "Chinook_Sqlite_AutoIncrementPKs.sql")
+
+class AnalyticsTests(unittest.TestCase):
+    def databases(self):
+        for variant in VARIANTS:
+            with self.subTest(variant=variant):
+                db = sqlite3.connect(":memory:")
+                try:
+                    db.executescript((DATA / variant).read_text(encoding="utf-8-sig"))
+                    db.execute("PRAGMA foreign_keys=ON")
+                    db.executescript(ANALYTICS)
+                    yield db
+                finally:
+                    db.close()
+
+    def one(self, db, query, params=()):
+        return db.execute(query,params).fetchone()[0]
+
+    def test_revenue_conservation(self):
+        for db in self.databases():
+            expected = self.one(db,"SELECT SUM(CAST(ROUND(Total*100) AS INTEGER)) FROM Invoice")
+            self.assertGreater(expected,0)
+            for view in ("AnalyticsCustomerLifetime","AnalyticsMonthlySales","AnalyticsGenreSales"):
+                self.assertEqual(self.one(db,f"SELECT SUM(RevenueCents) FROM {view}"),expected,view)
+            self.assertEqual(self.one(db,"SELECT COUNT(*) FROM AnalyticsInvoiceReconciliation WHERE DifferenceCents<>0"),0)
+
+    def test_counts_not_multiplied_by_joins(self):
+        for db in self.databases():
+            self.assertEqual(self.one(db,"SELECT COUNT(*) FROM AnalyticsCustomerLifetime"),self.one(db,"SELECT COUNT(*) FROM Customer"))
+            self.assertEqual(self.one(db,"SELECT SUM(InvoiceCount) FROM AnalyticsCustomerLifetime"),self.one(db,"SELECT COUNT(*) FROM Invoice"))
+            self.assertEqual(self.one(db,"SELECT SUM(InvoiceCount) FROM AnalyticsMonthlySales"),self.one(db,"SELECT COUNT(*) FROM Invoice"))
+            self.assertEqual(self.one(db,"SELECT SUM(CatalogTracks) FROM AnalyticsGenreSales"),self.one(db,"SELECT COUNT(*) FROM Track"))
+            expected = self.one(db,"SELECT SUM(Quantity) FROM InvoiceLine")
+            for view in ("AnalyticsCustomerLifetime","AnalyticsMonthlySales","AnalyticsGenreSales"):
+                self.assertEqual(self.one(db,f"SELECT SUM(Units) FROM {view}"),expected,view)
+
+    def test_customer_without_purchases(self):
+        for db in self.databases():
+            db.execute("INSERT INTO Customer(CustomerId,FirstName,LastName,Email) VALUES(9999,'Zero','Purchases','test@example.invalid')")
+            row = db.execute("SELECT InvoiceCount,RevenueCents,Units,FirstPurchase,LastPurchase FROM AnalyticsCustomerLifetime WHERE CustomerId=9999").fetchone()
+            self.assertEqual(row,(0,0,0,None,None))
+
+    def test_empty_and_mismatched_invoice(self):
+        for db in self.databases():
+            customer = self.one(db,"SELECT MIN(CustomerId) FROM Customer")
+            track = self.one(db,"SELECT MIN(TrackId) FROM Track")
+            db.execute("INSERT INTO Invoice(InvoiceId,CustomerId,InvoiceDate,Total) VALUES(9999,?,'2030-01-01 00:00:00',1.00)",(customer,))
+            self.assertEqual(db.execute("SELECT LineCount,LineCents,DifferenceCents FROM AnalyticsInvoiceReconciliation WHERE InvoiceId=9999").fetchone(),(0,0,100))
+            db.execute("INSERT INTO InvoiceLine(InvoiceLineId,InvoiceId,TrackId,UnitPrice,Quantity) VALUES(9999,9999,?,0.29,3)",(track,))
+            self.assertEqual(db.execute("SELECT Units,LineCents,DifferenceCents FROM AnalyticsInvoiceReconciliation WHERE InvoiceId=9999").fetchone(),(3,87,13))
+
+    def test_null_genre_and_unsold_track(self):
+        for db in self.databases():
+            media = self.one(db,"SELECT MIN(MediaTypeId) FROM MediaType")
+            db.execute("INSERT INTO Track(TrackId,Name,MediaTypeId,Milliseconds,UnitPrice) VALUES(9999,'Unclassified test',?,1000,0.99)",(media,))
+            self.assertEqual(self.one(db,"SELECT CatalogTracks FROM AnalyticsGenreSales WHERE GenreId IS NULL"),self.one(db,"SELECT COUNT(*) FROM Track WHERE GenreId IS NULL"))
+            self.assertEqual(self.one(db,"SELECT GenreName FROM AnalyticsGenreSales WHERE GenreId IS NULL"),"(Unclassified)")
+            self.assertLess(self.one(db,"SELECT SoldTracks FROM AnalyticsGenreSales WHERE GenreId IS NULL"),self.one(db,"SELECT CatalogTracks FROM AnalyticsGenreSales WHERE GenreId IS NULL"))
+
+    def test_idempotent_install(self):
+        for db in self.databases():
+            before = self.one(db,"SELECT SUM(RevenueCents) FROM AnalyticsCustomerLifetime")
+            db.executescript(ANALYTICS)
+            self.assertEqual(self.one(db,"SELECT SUM(RevenueCents) FROM AnalyticsCustomerLifetime"),before)
+
+if __name__ == "__main__":
+    unittest.main()

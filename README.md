@@ -53,6 +53,10 @@ sqlite3 Chinook.sqlite < ChinookDatabase/DataSources/Chinook_Sqlite.sql
 ./scripts/verify-sqlite.sh
 ```
 
+### Optional SQLite analytics
+
+Explore sales using the [analytics views and examples](analytics/README.md): customer lifetime value, monthly revenue, genre performance and invoice reconciliation. The regression suite tests both generated SQLite primary-key variants, including zero-purchase customers and mismatched invoice totals. GitHub Actions verifies generated and packaged SQLite databases alongside the analytics tests.
+
 ### Development
 
 System Requirements:

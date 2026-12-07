@@ -1,0 +1,45 @@
+-- Optional analytics views for Chinook SQLite 1.4.x.
+-- Run after creating the base schema; no sample rows or generated files change.
+-- Amounts use integer cents (Chinook prices have two decimal places).
+BEGIN;
+CREATE VIEW IF NOT EXISTS AnalyticsInvoiceReconciliation AS
+WITH line_totals AS (
+    SELECT InvoiceId, COUNT(*) AS LineCount, SUM(Quantity) AS Units,
+           SUM(CAST(ROUND(UnitPrice * 100) AS INTEGER) * Quantity) AS LineCents
+    FROM InvoiceLine GROUP BY InvoiceId
+)
+SELECT i.InvoiceId, i.CustomerId, i.InvoiceDate,
+       CAST(ROUND(i.Total * 100) AS INTEGER) AS InvoiceCents,
+       COALESCE(l.LineCents, 0) AS LineCents,
+       CAST(ROUND(i.Total * 100) AS INTEGER) - COALESCE(l.LineCents, 0) AS DifferenceCents,
+       COALESCE(l.LineCount, 0) AS LineCount, COALESCE(l.Units, 0) AS Units
+FROM Invoice i LEFT JOIN line_totals l ON l.InvoiceId = i.InvoiceId;
+
+CREATE VIEW IF NOT EXISTS AnalyticsCustomerLifetime AS
+SELECT c.CustomerId, c.FirstName, c.LastName, c.Country,
+       COUNT(i.InvoiceId) AS InvoiceCount,
+       COALESCE(SUM(i.InvoiceCents), 0) AS RevenueCents,
+       COALESCE(SUM(i.Units), 0) AS Units,
+       MIN(i.InvoiceDate) AS FirstPurchase,
+       MAX(i.InvoiceDate) AS LastPurchase
+FROM Customer c LEFT JOIN AnalyticsInvoiceReconciliation i ON c.CustomerId = i.CustomerId
+GROUP BY c.CustomerId, c.FirstName, c.LastName, c.Country;
+
+CREATE VIEW IF NOT EXISTS AnalyticsMonthlySales AS
+SELECT strftime('%Y-%m', InvoiceDate) AS SalesMonth,
+       COUNT(*) AS InvoiceCount, COUNT(DISTINCT CustomerId) AS CustomerCount,
+       SUM(InvoiceCents) AS RevenueCents, SUM(Units) AS Units
+FROM AnalyticsInvoiceReconciliation
+GROUP BY strftime('%Y-%m', InvoiceDate);
+
+CREATE VIEW IF NOT EXISTS AnalyticsGenreSales AS
+SELECT t.GenreId, COALESCE(g.Name, '(Unclassified)') AS GenreName,
+       COUNT(DISTINCT t.TrackId) AS CatalogTracks,
+       COUNT(DISTINCT CASE WHEN l.InvoiceLineId IS NOT NULL THEN t.TrackId END) AS SoldTracks,
+       COALESCE(SUM(l.Quantity), 0) AS Units,
+       COALESCE(SUM(CAST(ROUND(l.UnitPrice * 100) AS INTEGER) * l.Quantity), 0) AS RevenueCents
+FROM Track t
+LEFT JOIN Genre g ON g.GenreId = t.GenreId
+LEFT JOIN InvoiceLine l ON l.TrackId = t.TrackId
+GROUP BY t.GenreId, g.Name;
+COMMIT;

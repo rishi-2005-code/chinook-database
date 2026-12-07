@@ -1,0 +1,31 @@
+name: SQLite verification
+on:
+  push:
+    paths:
+      - 'ChinookDatabase/DataSources/**'
+      - 'analytics/**'
+      - 'scripts/verify-sqlite.sh'
+      - '.github/workflows/sqlite.yml'
+  pull_request:
+    paths:
+      - 'ChinookDatabase/DataSources/**'
+      - 'analytics/**'
+      - 'scripts/verify-sqlite.sh'
+      - '.github/workflows/sqlite.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install SQLite CLI
+        run: sudo apt-get update && sudo apt-get install -y sqlite3
+      - name: Verify SQL scripts and packaged databases
+        run: bash scripts/verify-sqlite.sh
+      - name: Test analytics views
+        run: python -m unittest discover -s analytics -p 'test_*.py' -v
