@@ -46,8 +46,12 @@ SELECT SalesMonth, RevenueCents / 100.0 AS Revenue,
 FROM monthly ORDER BY SalesMonth;
 ```
 
-Installation is repeatable. To update view definitions in a modified copy, drop the four Analytics views first, then rerun the SQL. The tests use fresh in-memory databases for both SQLite primary-key variants.
+Installation is repeatable. To update view definitions in a modified copy, drop all installed Analytics views first, then rerun the SQL. The tests use fresh in-memory databases for both SQLite primary-key variants.
 
 ## Customer retention
 
 `AnalyticsCustomerRetention` groups customers by their first invoice month and counts distinct active customers in each observed later month. Month offset zero is the acquisition month; multiple invoices do not inflate retention. Months with no activity are omitted rather than represented by zero. Query `SELECT * FROM AnalyticsCustomerRetention ORDER BY CohortMonth, MonthOffset;`. Drop this view too when replacing analytics definitions.
+
+## Calendar-aligned revenue
+
+`AnalyticsCalendarSales` fills missing months within the observed range with zero counts and zero revenue. It excludes invalid dates and returns no rows when there are no valid dates. Use it instead of `AnalyticsMonthlySales` in a LAG query for consecutive calendar-month comparisons. Percentage change from zero revenue is undefined (use NULLIF). The source database is unchanged.

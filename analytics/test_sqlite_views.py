@@ -78,6 +78,25 @@ class AnalyticsTests(unittest.TestCase):
             rows=db.execute("SELECT MonthOffset,ActiveCustomers,RetentionPct FROM AnalyticsCustomerRetention WHERE CohortMonth='2030-12' ORDER BY MonthOffset").fetchall()
             self.assertEqual(rows,[(0,1,100.0),(1,1,100.0)])
 
+    def test_calendar_sales_conserves_valid_dated_revenue(self):
+        for db in self.databases():
+            self.assertEqual(self.one(db,"SELECT SUM(RevenueCents) FROM AnalyticsCalendarSales"),
+                             self.one(db,"SELECT SUM(RevenueCents) FROM AnalyticsMonthlySales WHERE SalesMonth IS NOT NULL"))
+
+    def test_calendar_sales_fills_missing_month(self):
+        for db in self.databases():
+            customer = self.one(db,"SELECT MIN(CustomerId) FROM Customer")
+            db.executemany("INSERT INTO Invoice(InvoiceId,CustomerId,InvoiceDate,Total) VALUES(?,?,?,?)",
+                           [(9998,customer,'2030-12-01',1.25),(9999,customer,'2031-02-01',2.50)])
+            rows=db.execute("SELECT SalesMonth,InvoiceCount,CustomerCount,RevenueCents,Units FROM AnalyticsCalendarSales WHERE SalesMonth BETWEEN '2030-12' AND '2031-02' ORDER BY SalesMonth").fetchall()
+            self.assertEqual(rows,[('2030-12',1,1,125,0),('2031-01',0,0,0,0),('2031-02',1,1,250,0)])
+
+    def test_calendar_sales_empty_database(self):
+        for db in self.databases():
+            db.execute("DELETE FROM InvoiceLine")
+            db.execute("DELETE FROM Invoice")
+            self.assertEqual(self.one(db,"SELECT COUNT(*) FROM AnalyticsCalendarSales"),0)
+
     def test_idempotent_install(self):
         for db in self.databases():
             before = self.one(db,"SELECT SUM(RevenueCents) FROM AnalyticsCustomerLifetime")

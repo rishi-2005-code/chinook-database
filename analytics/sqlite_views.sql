@@ -60,4 +60,19 @@ SELECT a.CohortMonth, t.ActivityMonth,
 FROM activity t JOIN acquisition a ON a.CustomerId=t.CustomerId
 JOIN sizes s ON s.CohortMonth=a.CohortMonth
 GROUP BY a.CohortMonth,t.ActivityMonth,s.CohortSize;
+-- Calendar-aligned sales with zero-activity months within the observed range.
+CREATE VIEW IF NOT EXISTS AnalyticsCalendarSales AS
+WITH RECURSIVE bounds AS (
+    SELECT MIN(SalesMonth) AS FirstMonth, MAX(SalesMonth) AS LastMonth
+    FROM AnalyticsMonthlySales WHERE SalesMonth IS NOT NULL
+), months(SalesMonth) AS (
+    SELECT FirstMonth FROM bounds WHERE FirstMonth IS NOT NULL
+    UNION ALL
+    SELECT strftime('%Y-%m', date(m.SalesMonth || '-01', '+1 month'))
+    FROM months m CROSS JOIN bounds b WHERE m.SalesMonth < b.LastMonth
+)
+SELECT m.SalesMonth, COALESCE(s.InvoiceCount,0) AS InvoiceCount,
+       COALESCE(s.CustomerCount,0) AS CustomerCount,
+       COALESCE(s.RevenueCents,0) AS RevenueCents, COALESCE(s.Units,0) AS Units
+FROM months m LEFT JOIN AnalyticsMonthlySales s ON s.SalesMonth=m.SalesMonth;
 COMMIT;
