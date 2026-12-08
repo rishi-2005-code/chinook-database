@@ -115,6 +115,24 @@ class AnalyticsTests(unittest.TestCase):
             after=db.execute("SELECT CatalogTracks,SoldTracks,Units,RevenueCents FROM AnalyticsArtistSales WHERE ArtistId=?",(artist,)).fetchone()
             self.assertEqual(after,(before[0],before[1],before[2]+3,before[3]+375))
 
+    def test_billing_country_revenue_conservation(self):
+        for db in self.databases():
+            for column in ("RevenueCents","Units","InvoiceCount"):
+                expected = self.one(db,f"SELECT SUM({column}) FROM AnalyticsMonthlySales")
+                self.assertEqual(self.one(db,f"SELECT SUM({column}) FROM AnalyticsBillingCountrySales"),expected)
+
+    def test_billing_country_uses_invoice_not_customer_and_groups_missing(self):
+        for db in self.databases():
+            customer=self.one(db,"SELECT MIN(CustomerId) FROM Customer")
+            db.executemany("INSERT INTO Invoice(InvoiceId,CustomerId,InvoiceDate,Total,BillingCountry) VALUES(?,?,?,?,?)",
+                [(9996,customer,'2030-01-01',1.25,'Test territory'),
+                 (9997,customer,'2030-01-02',2.50,' Test territory '),
+                 (9998,customer,'2030-01-03',0,None),
+                 (9999,customer,'2030-01-04',0,' ')])
+            self.assertEqual(db.execute("SELECT InvoiceCount,CustomerCount,RevenueCents,MismatchedInvoices FROM AnalyticsBillingCountrySales WHERE BillingCountry='Test territory'").fetchone(),(2,1,375,2))
+            self.assertEqual(self.one(db,"SELECT InvoiceCount FROM AnalyticsBillingCountrySales WHERE BillingCountry IS NULL"),
+                             self.one(db,"SELECT COUNT(*) FROM Invoice WHERE NULLIF(TRIM(BillingCountry),'') IS NULL"))
+
     def test_idempotent_install(self):
         for db in self.databases():
             before = self.one(db,"SELECT SUM(RevenueCents) FROM AnalyticsCustomerLifetime")

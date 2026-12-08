@@ -93,4 +93,14 @@ LEFT JOIN Album al ON al.ArtistId=ar.ArtistId
 LEFT JOIN Track t ON t.AlbumId=al.AlbumId
 LEFT JOIN track_sales s ON s.TrackId=t.TrackId
 GROUP BY ar.ArtistId, ar.Name;
+-- Billing geography uses invoice addresses rather than mutable customer profiles.
+CREATE VIEW IF NOT EXISTS AnalyticsBillingCountrySales AS
+SELECT NULLIF(TRIM(i.BillingCountry),'') AS BillingCountry,
+       COUNT(*) AS InvoiceCount,
+       COUNT(DISTINCT i.CustomerId) AS CustomerCount,
+       SUM(r.InvoiceCents) AS RevenueCents,
+       SUM(r.Units) AS Units,
+       SUM(CASE WHEN r.DifferenceCents <> 0 THEN 1 ELSE 0 END) AS MismatchedInvoices
+FROM Invoice i JOIN AnalyticsInvoiceReconciliation r ON r.InvoiceId=i.InvoiceId
+GROUP BY NULLIF(TRIM(i.BillingCountry),'');
 COMMIT;

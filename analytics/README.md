@@ -59,3 +59,7 @@ Installation is repeatable. To update view definitions in a modified copy, drop 
 ## Artist performance
 
 `AnalyticsArtistSales` reports album and track counts, tracks with invoice lines, units sold and line-item revenue in cents for each artist, including artists without albums or sales. Tracks without an album are excluded because they cannot be attributed to an artist. For best sellers, run `SELECT * FROM AnalyticsArtistSales ORDER BY RevenueCents DESC, ArtistId LIMIT 10;`. The aggregation does not multiply catalog counts when a track is purchased repeatedly.
+
+## Billing geography
+
+`AnalyticsBillingCountrySales` aggregates invoice revenue in cents, units, invoice counts, distinct purchasing customers and invoices with mismatched line totals by billing country. Blank and missing billing countries share a NULL group. It uses the invoice's historical address rather than the customer's current profile. Customer counts are distinct within each country and should not be summed to obtain a global distinct count.
