@@ -75,4 +75,22 @@ SELECT m.SalesMonth, COALESCE(s.InvoiceCount,0) AS InvoiceCount,
        COALESCE(s.CustomerCount,0) AS CustomerCount,
        COALESCE(s.RevenueCents,0) AS RevenueCents, COALESCE(s.Units,0) AS Units
 FROM months m LEFT JOIN AnalyticsMonthlySales s ON s.SalesMonth=m.SalesMonth;
+-- Artist catalog and sales: count each track once, including unsold artists.
+CREATE VIEW IF NOT EXISTS AnalyticsArtistSales AS
+WITH track_sales AS (
+    SELECT TrackId, SUM(Quantity) AS Units,
+           SUM(CAST(ROUND(UnitPrice*100) AS INTEGER)*Quantity) AS RevenueCents
+    FROM InvoiceLine GROUP BY TrackId
+)
+SELECT ar.ArtistId, ar.Name AS ArtistName,
+       COUNT(DISTINCT al.AlbumId) AS Albums,
+       COUNT(t.TrackId) AS CatalogTracks,
+       COUNT(s.TrackId) AS SoldTracks,
+       COALESCE(SUM(s.Units),0) AS Units,
+       COALESCE(SUM(s.RevenueCents),0) AS RevenueCents
+FROM Artist ar
+LEFT JOIN Album al ON al.ArtistId=ar.ArtistId
+LEFT JOIN Track t ON t.AlbumId=al.AlbumId
+LEFT JOIN track_sales s ON s.TrackId=t.TrackId
+GROUP BY ar.ArtistId, ar.Name;
 COMMIT;

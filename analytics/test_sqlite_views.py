@@ -97,6 +97,24 @@ class AnalyticsTests(unittest.TestCase):
             db.execute("DELETE FROM Invoice")
             self.assertEqual(self.one(db,"SELECT COUNT(*) FROM AnalyticsCalendarSales"),0)
 
+    def test_artist_sales_totals(self):
+        for db in self.databases():
+            self.assertEqual(self.one(db,"SELECT COUNT(*) FROM AnalyticsArtistSales"),self.one(db,"SELECT COUNT(*) FROM Artist"))
+            self.assertEqual(self.one(db,"SELECT SUM(CatalogTracks) FROM AnalyticsArtistSales"),self.one(db,"SELECT COUNT(*) FROM Track JOIN Album USING(AlbumId)"))
+            self.assertEqual(self.one(db,"SELECT SUM(RevenueCents) FROM AnalyticsArtistSales"),
+                             self.one(db,"SELECT SUM(CAST(ROUND(l.UnitPrice*100) AS INTEGER)*l.Quantity) FROM InvoiceLine l JOIN Track t ON t.TrackId=l.TrackId JOIN Album a ON a.AlbumId=t.AlbumId"))
+
+    def test_artist_sales_empty_catalog_and_repeated_track_purchases(self):
+        for db in self.databases():
+            db.execute("INSERT INTO Artist(ArtistId,Name) VALUES(9999,'Empty artist')")
+            self.assertEqual(db.execute("SELECT Albums,CatalogTracks,SoldTracks,Units,RevenueCents FROM AnalyticsArtistSales WHERE ArtistId=9999").fetchone(),(0,0,0,0,0))
+            track,artist=db.execute("SELECT t.TrackId,a.ArtistId FROM Track t JOIN Album a USING(AlbumId) JOIN InvoiceLine l ON l.TrackId=t.TrackId LIMIT 1").fetchone()
+            before=db.execute("SELECT CatalogTracks,SoldTracks,Units,RevenueCents FROM AnalyticsArtistSales WHERE ArtistId=?",(artist,)).fetchone()
+            invoice=self.one(db,"SELECT MIN(InvoiceId) FROM Invoice")
+            db.execute("INSERT INTO InvoiceLine(InvoiceLineId,InvoiceId,TrackId,UnitPrice,Quantity) VALUES(9999,?,?,1.25,3)",(invoice,track))
+            after=db.execute("SELECT CatalogTracks,SoldTracks,Units,RevenueCents FROM AnalyticsArtistSales WHERE ArtistId=?",(artist,)).fetchone()
+            self.assertEqual(after,(before[0],before[1],before[2]+3,before[3]+375))
+
     def test_idempotent_install(self):
         for db in self.databases():
             before = self.one(db,"SELECT SUM(RevenueCents) FROM AnalyticsCustomerLifetime")

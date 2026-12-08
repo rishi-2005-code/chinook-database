@@ -55,3 +55,7 @@ Installation is repeatable. To update view definitions in a modified copy, drop 
 ## Calendar-aligned revenue
 
 `AnalyticsCalendarSales` fills missing months within the observed range with zero counts and zero revenue. It excludes invalid dates and returns no rows when there are no valid dates. Use it instead of `AnalyticsMonthlySales` in a LAG query for consecutive calendar-month comparisons. Percentage change from zero revenue is undefined (use NULLIF). The source database is unchanged.
+
+## Artist performance
+
+`AnalyticsArtistSales` reports album and track counts, tracks with invoice lines, units sold and line-item revenue in cents for each artist, including artists without albums or sales. Tracks without an album are excluded because they cannot be attributed to an artist. For best sellers, run `SELECT * FROM AnalyticsArtistSales ORDER BY RevenueCents DESC, ArtistId LIMIT 10;`. The aggregation does not multiply catalog counts when a track is purchased repeatedly.
