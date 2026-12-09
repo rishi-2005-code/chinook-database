@@ -133,6 +133,19 @@ class AnalyticsTests(unittest.TestCase):
             self.assertEqual(self.one(db,"SELECT InvoiceCount FROM AnalyticsBillingCountrySales WHERE BillingCountry IS NULL"),
                              self.one(db,"SELECT COUNT(*) FROM Invoice WHERE NULLIF(TRIM(BillingCountry),'') IS NULL"))
 
+    def test_customer_mix_counts(self):
+        for db in self.databases():
+            self.assertEqual(self.one(db,"SELECT COUNT(*) FROM AnalyticsMonthlyCustomerMix WHERE NewCustomers+ReturningCustomers<>ActiveCustomers"),0)
+            self.assertEqual(self.one(db,"SELECT SUM(NewCustomers) FROM AnalyticsMonthlyCustomerMix"),self.one(db,"SELECT COUNT(DISTINCT CustomerId) FROM Invoice WHERE strftime('%Y-%m',InvoiceDate) IS NOT NULL"))
+
+    def test_customer_mix_repeat_and_gap(self):
+        for db in self.databases():
+            db.execute("INSERT INTO Customer(CustomerId,FirstName,LastName,Email) VALUES(9999,'Mix','Test','mix@example.invalid')")
+            db.executemany("INSERT INTO Invoice(InvoiceId,CustomerId,InvoiceDate,Total) VALUES(?,9999,?,0)",
+                [(9997,'2030-12-01'),(9998,'2031-02-01'),(9999,'2031-02-02')])
+            rows=db.execute("SELECT SalesMonth,NewCustomers,ReturningCustomers,ActiveCustomers,ReturningPct FROM AnalyticsMonthlyCustomerMix WHERE SalesMonth BETWEEN '2030-12' AND '2031-02' ORDER BY SalesMonth").fetchall()
+            self.assertEqual(rows,[('2030-12',1,0,1,0.0),('2031-01',0,0,0,None),('2031-02',0,1,1,100.0)])
+
     def test_idempotent_install(self):
         for db in self.databases():
             before = self.one(db,"SELECT SUM(RevenueCents) FROM AnalyticsCustomerLifetime")

@@ -103,4 +103,25 @@ SELECT NULLIF(TRIM(i.BillingCountry),'') AS BillingCountry,
        SUM(CASE WHEN r.DifferenceCents <> 0 THEN 1 ELSE 0 END) AS MismatchedInvoices
 FROM Invoice i JOIN AnalyticsInvoiceReconciliation r ON r.InvoiceId=i.InvoiceId
 GROUP BY NULLIF(TRIM(i.BillingCountry),'');
+-- Distinguish newly acquired customers from returning customers each month.
+CREATE VIEW IF NOT EXISTS AnalyticsMonthlyCustomerMix AS
+WITH activity AS (
+    SELECT DISTINCT CustomerId, strftime('%Y-%m', InvoiceDate) AS SalesMonth
+    FROM Invoice WHERE strftime('%Y-%m', InvoiceDate) IS NOT NULL
+), acquisition AS (
+    SELECT CustomerId, MIN(SalesMonth) AS FirstMonth
+    FROM activity GROUP BY CustomerId
+), mix AS (
+    SELECT a.SalesMonth,
+           SUM(CASE WHEN a.SalesMonth=c.FirstMonth THEN 1 ELSE 0 END) AS NewCustomers,
+           SUM(CASE WHEN a.SalesMonth>c.FirstMonth THEN 1 ELSE 0 END) AS ReturningCustomers
+    FROM activity a JOIN acquisition c ON a.CustomerId=c.CustomerId
+    GROUP BY a.SalesMonth
+)
+SELECT s.SalesMonth,
+       COALESCE(m.NewCustomers,0) AS NewCustomers,
+       COALESCE(m.ReturningCustomers,0) AS ReturningCustomers,
+       s.CustomerCount AS ActiveCustomers,
+       CASE WHEN s.CustomerCount>0 THEN ROUND(100.0*m.ReturningCustomers/s.CustomerCount,2) END AS ReturningPct
+FROM AnalyticsCalendarSales s LEFT JOIN mix m ON m.SalesMonth=s.SalesMonth;
 COMMIT;

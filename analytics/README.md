@@ -63,3 +63,7 @@ Installation is repeatable. To update view definitions in a modified copy, drop 
 ## Billing geography
 
 `AnalyticsBillingCountrySales` aggregates invoice revenue in cents, units, invoice counts, distinct purchasing customers and invoices with mismatched line totals by billing country. Blank and missing billing countries share a NULL group. It uses the invoice's historical address rather than the customer's current profile. Customer counts are distinct within each country and should not be summed to obtain a global distinct count.
+
+## New versus returning customers
+
+`AnalyticsMonthlyCustomerMix` distinguishes first-purchase-month customers from customers acquired in an earlier month, counting each active customer once per month. Empty months have zero customer counts and a NULL returning percentage. Only valid invoice months participate; acquisition is based on the earliest recorded purchase, not necessarily the customer's true first-ever purchase.
