@@ -2,10 +2,12 @@
 import argparse
 import csv
 import json
+import os
 import re
 import sqlite3
 import sys
-from contextlib import closing
+import tempfile
+from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import NamedTuple
 
@@ -104,11 +106,34 @@ def write_rows(rows, output, format_name):
     return count
 
 
+@contextmanager
+def output_stream(destination, database):
+    if destination is None:
+        yield sys.stdout
+        return
+
+    database = database.resolve()
+    reserved = {Path(str(database) + suffix) for suffix in ("", "-wal", "-shm", "-journal")}
+    if destination.resolve() in reserved:
+        raise ValueError("the database and its journal files cannot be export destinations")
+
+    # Linking the completed sibling file also rejects a competing writer atomically.
+    temp = tempfile.NamedTemporaryFile(dir=destination.parent, prefix=".chinook-report-",
+                                       mode="w", encoding="utf-8", newline="", delete=False)
+    try:
+        with temp:
+            yield temp
+        os.link(temp.name, destination)
+    finally:
+        Path(temp.name).unlink(missing_ok=True)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", choices=sorted(REPORTS))
     parser.add_argument("--db", type=Path, default=DEFAULT_DB,
                         help="Chinook SQLite database (default: bundled sample)")
+    parser.add_argument("--output", type=Path, help="publish the export to a new file")
     parser.add_argument("--format", choices=("csv", "json", "jsonl"), default="csv",
                         help="output format (default: csv)")
     parser.add_argument("--limit", type=positive_int, help="maximum rows to return")
@@ -127,8 +152,10 @@ def main(argv=None):
         uri = args.db.resolve().as_uri() + "?mode=ro"
         with closing(sqlite3.connect(uri, uri=True)) as db:
             open_reports(db)
-            count = write_rows(select_rows(db, args), sys.stdout, args.format)
-    except (OSError, sqlite3.Error) as error:
+            rows = select_rows(db, args)
+            with output_stream(args.output, args.db) as output:
+                count = write_rows(rows, output, args.format)
+    except (OSError, ValueError, sqlite3.Error) as error:
         parser.exit(2, f"report failed: {error}\n")
     return 1 if args.fail_on_findings and count else 0
 

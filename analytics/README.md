@@ -103,3 +103,7 @@ Run `python3 analytics/report.py tracks --limit 20` for the 20 highest-grossing 
 ## Retention matrix
 
 Use `retention-calendar` to build a cohort heat map. Each cohort has one row per calendar month from its acquisition through the latest valid invoice month anywhere in the database. Inactive months within that interval have zero active customers. Later months have no rows because the sample has no further observations. `retention` still returns only months with activity.
+
+## Save an export
+
+`python3 analytics/report.py artists --format json --output artists.json` publishes a complete UTF-8 export at a new path. Existing files are preserved, including when two exports race for the same name. The destination directory must exist and its filesystem must support hard links. Omit `--output` to stream to standard output.

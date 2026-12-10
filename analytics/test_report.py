@@ -11,7 +11,7 @@ import unittest
 from contextlib import closing
 from pathlib import Path
 
-from report import DEFAULT_DB, HERE
+from report import DEFAULT_DB, HERE, output_stream
 
 
 def run_report(*args):
@@ -223,3 +223,41 @@ class ReportTests(unittest.TestCase):
         filtered = run_report("retention-calendar", "--db", self.path, "--format", "json",
                               "--from-month", "2023-02")
         self.assertEqual(json.loads(filtered.stdout), rows[2:])
+
+    def test_export_file_is_complete_utf8_and_never_clobbered(self):
+        dest = self.path.with_name("customers.csv")
+        args = ("customers", "--db", self.path, "--output", dest)
+        result = run_report(*args)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "")
+        data = dest.read_bytes()
+        self.assertIn("Gonçalves".encode("utf-8"), data)
+        self.assertIn(b"\r\n", data)
+        self.assertEqual(run_report(*args, "--limit", 1).returncode, 2)
+        self.assertEqual(dest.read_bytes(), data)
+        self.assertEqual(list(dest.parent.glob(".chinook-report-*")), [])
+
+    def test_interrupted_export_and_competing_writer(self):
+        dest = self.path.with_name("customers.json")
+        with self.assertRaisesRegex(ValueError, "interrupted"):
+            with output_stream(dest, self.path) as out:
+                out.write("[")
+                self.assertFalse(dest.exists())
+                raise ValueError("interrupted")
+        self.assertFalse(dest.exists())
+        with self.assertRaises(FileExistsError):
+            with output_stream(dest, self.path) as out:
+                out.write("ours")
+                dest.write_text("theirs", encoding="utf-8")
+        self.assertEqual(dest.read_text(encoding="utf-8"), "theirs")
+        self.assertEqual(list(dest.parent.glob(".chinook-report-*")), [])
+
+    def test_export_rejects_database_and_its_journals(self):
+        before = self.path.read_bytes()
+        for suffix in ("", "-wal", "-shm", "-journal"):
+            dest = str(self.path) + suffix
+            result = run_report("genres", "--db", self.path, "--output", dest)
+            self.assertEqual(result.returncode, 2, result.stderr)
+            if suffix:
+                self.assertFalse(Path(dest).exists())
+        self.assertEqual(self.path.read_bytes(), before)
