@@ -71,3 +71,5 @@ Installation is repeatable. To update view definitions in a modified copy, drop 
 ## New versus returning customers
 
 `AnalyticsMonthlyCustomerMix` distinguishes first-purchase-month customers from customers acquired in an earlier month, counting each active customer once per month. Empty months have zero customer counts and a NULL returning percentage. Only valid invoice months participate; acquisition is based on the earliest recorded purchase, not necessarily the customer's true first-ever purchase.
+
+Monthly reports accept inclusive `--from-month YYYY-MM` and `--to-month YYYY-MM` filters. Either end can be omitted. On the retention report these filter activity month, so acquisition dates and cohort sizes still reflect the full history.

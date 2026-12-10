@@ -16,18 +16,19 @@ DEFAULT_DB = HERE.parent / "ChinookDatabase" / "DataSources" / "Chinook_Sqlite.s
 class Report(NamedTuple):
     view: str
     order_by: str
+    month: str = ""
 
 
 REPORTS = {
     "artists": Report("AnalyticsArtistSales", "RevenueCents DESC, ArtistId"),
     "billing-countries": Report("AnalyticsBillingCountrySales", "RevenueCents DESC, BillingCountry"),
-    "calendar-sales": Report("AnalyticsCalendarSales", "SalesMonth"),
-    "customer-mix": Report("AnalyticsMonthlyCustomerMix", "SalesMonth"),
+    "calendar-sales": Report("AnalyticsCalendarSales", "SalesMonth", "SalesMonth"),
+    "customer-mix": Report("AnalyticsMonthlyCustomerMix", "SalesMonth", "SalesMonth"),
     "customers": Report("AnalyticsCustomerLifetime", "RevenueCents DESC, CustomerId"),
     "genres": Report("AnalyticsGenreSales", "RevenueCents DESC, GenreId"),
     "invoices": Report("AnalyticsInvoiceReconciliation", "InvoiceId"),
-    "monthly-sales": Report("AnalyticsMonthlySales", "SalesMonth"),
-    "retention": Report("AnalyticsCustomerRetention", "CohortMonth, MonthOffset"),
+    "monthly-sales": Report("AnalyticsMonthlySales", "SalesMonth", "SalesMonth"),
+    "retention": Report("AnalyticsCustomerRetention", "CohortMonth, MonthOffset", "ActivityMonth"),
 }
 
 
@@ -36,6 +37,12 @@ def positive_int(value):
     if number < 1 or number > 2**63 - 1:
         raise argparse.ArgumentTypeError("expected a positive SQLite integer")
     return number
+
+
+def calendar_month(value):
+    if not re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", value):
+        raise argparse.ArgumentTypeError("use YYYY-MM with a month between 01 and 12")
+    return value
 
 
 def open_reports(db):
@@ -47,10 +54,20 @@ def open_reports(db):
 
 def select_rows(db, args):
     report = REPORTS[args.report]
-    sql = f"SELECT * FROM {report.view} ORDER BY {report.order_by}"
-    if args.limit is None:
-        return db.execute(sql)
-    return db.execute(sql + " LIMIT ?", (args.limit,))
+    sql = f"SELECT * FROM {report.view}"
+    filters = []
+    params = []
+    for operator, value in ((">=", args.from_month), ("<=", args.to_month)):
+        if value is not None:
+            filters.append(f"{report.month} {operator} ?")
+            params.append(value)
+    if filters:
+        sql += " WHERE " + " AND ".join(filters)
+    sql += f" ORDER BY {report.order_by}"
+    if args.limit is not None:
+        sql += " LIMIT ?"
+        params.append(args.limit)
+    return db.execute(sql, params)
 
 
 def write_rows(rows, output):
@@ -65,7 +82,13 @@ def main(argv=None):
     parser.add_argument("--db", type=Path, default=DEFAULT_DB,
                         help="Chinook SQLite database (default: bundled sample)")
     parser.add_argument("--limit", type=positive_int, help="maximum rows to return")
+    parser.add_argument("--from-month", type=calendar_month, help="first activity month (YYYY-MM)")
+    parser.add_argument("--to-month", type=calendar_month, help="last activity month (YYYY-MM)")
     args = parser.parse_args(argv)
+    if (args.from_month or args.to_month) and not REPORTS[args.report].month:
+        parser.error("this report has no activity month to filter")
+    if args.from_month and args.to_month and args.to_month < args.from_month:
+        parser.error("--to-month precedes --from-month")
     try:
         uri = args.db.resolve().as_uri() + "?mode=ro"
         with closing(sqlite3.connect(uri, uri=True)) as db:

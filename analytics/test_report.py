@@ -53,3 +53,27 @@ class ReportTests(unittest.TestCase):
 
     def test_limit_must_be_positive(self):
         self.assertEqual(run_report("genres", "--limit", 0).returncode, 2)
+
+    def test_inclusive_month_range_and_lifetime_cohort_history(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            db.executescript("""
+                DELETE FROM InvoiceLine;
+                DELETE FROM Invoice;
+                INSERT INTO Invoice (InvoiceId, CustomerId, InvoiceDate, Total) VALUES
+                    (1, 1, '2022-12-01', 1), (2, 1, '2023-02-02', 2);
+            """)
+        result = run_report("calendar-sales", "--db", self.path, "--from-month", "2023-01",
+                            "--to-month", "2023-02")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = list(csv.DictReader(io.StringIO(result.stdout)))
+        self.assertEqual([row["RevenueCents"] for row in rows], ["0", "200"])
+        result = run_report("retention", "--db", self.path, "--from-month", "2023-02")
+        row, = csv.DictReader(io.StringIO(result.stdout))
+        self.assertEqual((row["CohortMonth"], row["MonthOffset"]), ("2022-12", "2"))
+
+    def test_invalid_month_filters(self):
+        for args in (("artists", "--from-month", "2020-01"),
+                     ("calendar-sales", "--from-month", "2020-13"),
+                     ("retention", "--from-month", "2021-01", "--to-month", "2020-12")):
+            with self.subTest(args=args):
+                self.assertEqual(run_report(*args).returncode, 2)
