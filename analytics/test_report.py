@@ -169,3 +169,18 @@ class ReportTests(unittest.TestCase):
         self.assertEqual([(r["CatalogTracks"], r["SoldTracks"], r["SoldTrackPct"],
                            r["TrackUnits"], r["TrackRevenueCents"]) for r in rows],
                          [(2, 1, 50, 4, 137), (1, 1, 100, 4, 137), (0, 0, None, 0, 0)])
+
+    def test_basket_pairs_deduplicate_lines_and_include_singletons_in_rates(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            db.executescript("""
+                DELETE FROM InvoiceLine;
+                INSERT INTO InvoiceLine(InvoiceLineId,InvoiceId,TrackId,UnitPrice,Quantity) VALUES
+                    (1,1,1,1,2),(2,1,1,1,3),(3,1,2,1,1),(4,1,3,1,1),
+                    (5,2,1,1,1),(6,2,2,1,1),(7,3,1,1,1);
+            """)
+        result = run_report("track-pairs", "--db", self.path, "--format", "json")
+        rows = json.loads(result.stdout)
+        self.assertEqual([(r["TrackAId"], r["TrackBId"], r["PairInvoices"]) for r in rows],
+                         [(1, 2, 2), (1, 3, 1), (2, 3, 1)])
+        self.assertEqual((rows[0]["TrackAInvoices"], rows[0]["PctAAlsoB"], rows[0]["PctBAlsoA"]),
+                         (3, 66.67, 100))

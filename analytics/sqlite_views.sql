@@ -169,4 +169,20 @@ FROM Playlist p
 LEFT JOIN PlaylistTrack pt ON pt.PlaylistId = p.PlaylistId
 LEFT JOIN AnalyticsTrackSales t ON t.TrackId = pt.TrackId
 GROUP BY p.PlaylistId, p.Name;
+CREATE VIEW IF NOT EXISTS AnalyticsTrackPairs AS
+WITH basket AS (
+    SELECT DISTINCT InvoiceId, TrackId FROM InvoiceLine
+), frequency AS (
+    SELECT TrackId, COUNT(*) AS Invoices FROM basket GROUP BY TrackId
+), pairs AS (
+    SELECT a.TrackId AS TrackAId, b.TrackId AS TrackBId, COUNT(*) AS PairInvoices
+    FROM basket a JOIN basket b ON b.InvoiceId = a.InvoiceId AND b.TrackId > a.TrackId
+    GROUP BY a.TrackId, b.TrackId
+)
+SELECT p.TrackAId, a.Name AS TrackAName, p.TrackBId, b.Name AS TrackBName,
+       p.PairInvoices, fa.Invoices AS TrackAInvoices, fb.Invoices AS TrackBInvoices,
+       ROUND(100.0 * p.PairInvoices / fa.Invoices, 2) AS PctAAlsoB,
+       ROUND(100.0 * p.PairInvoices / fb.Invoices, 2) AS PctBAlsoA
+FROM pairs p JOIN Track a ON a.TrackId = p.TrackAId JOIN Track b ON b.TrackId = p.TrackBId
+JOIN frequency fa ON fa.TrackId = p.TrackAId JOIN frequency fb ON fb.TrackId = p.TrackBId;
 COMMIT;

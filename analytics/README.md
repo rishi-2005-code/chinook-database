@@ -91,3 +91,7 @@ Run `python3 analytics/report.py tracks --limit 20` for the 20 highest-grossing 
 ## Playlist coverage
 
 `playlists` measures how many tracks in each playlist have sold and sums the historical sales of its member tracks. The same track can appear in several playlists, so totals overlap. Chinook records playlist membership and purchases separately and cannot attribute a purchase to a playlist. Empty playlists have zero tracks and a null coverage percentage.
+
+## Tracks bought together
+
+`track-pairs --limit 20` ranks unordered track pairs by the number of invoices containing both. A track appearing on several lines of one invoice counts once. For example, `PctAAlsoB` is the percentage of invoices containing track A that also contain B. Compare this percentage with `PairInvoices` to see how many baskets support the result.
