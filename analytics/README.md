@@ -95,3 +95,7 @@ Run `python3 analytics/report.py tracks --limit 20` for the 20 highest-grossing 
 ## Tracks bought together
 
 `track-pairs --limit 20` ranks unordered track pairs by the number of invoices containing both. A track appearing on several lines of one invoice counts once. For example, `PctAAlsoB` is the percentage of invoices containing track A that also contain B. Compare this percentage with `PairInvoices` to see how many baskets support the result.
+
+## Support portfolios
+
+`support-portfolios` groups customers by their currently assigned representative and includes a separate row for unassigned customers when present. It counts all assigned customers, purchasing customers, invoices, units and lifetime invoice revenue. Reassigning a customer moves their entire history to the new portfolio. Employees with no assigned customers have no portfolio row.

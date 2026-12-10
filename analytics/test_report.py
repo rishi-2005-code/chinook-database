@@ -184,3 +184,23 @@ class ReportTests(unittest.TestCase):
                          [(1, 2, 2), (1, 3, 1), (2, 3, 1)])
         self.assertEqual((rows[0]["TrackAInvoices"], rows[0]["PctAAlsoB"], rows[0]["PctBAlsoA"]),
                          (3, 66.67, 100))
+
+    def test_support_portfolios_include_unassigned_customers_and_nonbuyers(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            db.executescript("""
+                DELETE FROM InvoiceLine;
+                DELETE FROM Invoice;
+                UPDATE Customer SET SupportRepId=3;
+                UPDATE Customer SET SupportRepId=NULL WHERE CustomerId IN (1,2);
+                INSERT INTO Invoice(InvoiceId,CustomerId,InvoiceDate,Total)
+                    VALUES(1,1,'2023-01-01',1),(2,1,'2023-01-02',2);
+                INSERT INTO InvoiceLine(InvoiceLineId,InvoiceId,TrackId,UnitPrice,Quantity)
+                    VALUES(1,1,1,1,1),(2,2,1,1,2);
+            """)
+        result = run_report("support-portfolios", "--db", self.path, "--format", "json")
+        unassigned, assigned = json.loads(result.stdout)
+        self.assertEqual((unassigned["SupportRepId"], unassigned["AssignedCustomers"],
+                          unassigned["PurchasingCustomers"], unassigned["InvoiceCount"],
+                          unassigned["RevenueCents"], unassigned["Units"]), (None, 2, 1, 2, 300, 3))
+        self.assertEqual((assigned["SupportRepId"], assigned["AssignedCustomers"],
+                          assigned["PurchasingCustomers"]), (3, 57, 0))

@@ -185,4 +185,13 @@ SELECT p.TrackAId, a.Name AS TrackAName, p.TrackBId, b.Name AS TrackBName,
        ROUND(100.0 * p.PairInvoices / fb.Invoices, 2) AS PctBAlsoA
 FROM pairs p JOIN Track a ON a.TrackId = p.TrackAId JOIN Track b ON b.TrackId = p.TrackBId
 JOIN frequency fa ON fa.TrackId = p.TrackAId JOIN frequency fb ON fb.TrackId = p.TrackBId;
+CREATE VIEW IF NOT EXISTS AnalyticsSupportPortfolios AS
+SELECT c.SupportRepId, e.FirstName AS RepFirstName, e.LastName AS RepLastName,
+       COUNT(*) AS AssignedCustomers,
+       COUNT(CASE WHEN s.InvoiceCount > 0 THEN 1 END) AS PurchasingCustomers,
+       SUM(s.InvoiceCount) AS InvoiceCount, SUM(s.RevenueCents) AS RevenueCents,
+       SUM(s.Units) AS Units
+FROM Customer c JOIN AnalyticsCustomerLifetime s USING (CustomerId)
+LEFT JOIN Employee e ON e.EmployeeId = c.SupportRepId
+GROUP BY c.SupportRepId, e.FirstName, e.LastName;
 COMMIT;
