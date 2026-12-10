@@ -1,6 +1,7 @@
 """Exercise the report command through its public entry point."""
 import csv
 import io
+import json
 import shutil
 import sqlite3
 import subprocess
@@ -77,3 +78,23 @@ class ReportTests(unittest.TestCase):
                      ("retention", "--from-month", "2021-01", "--to-month", "2020-12")):
             with self.subTest(args=args):
                 self.assertEqual(run_report(*args).returncode, 2)
+
+    def test_json_formats_preserve_null_numbers_and_quoted_unicode_names(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            db.execute("""INSERT INTO Customer(CustomerId,FirstName,LastName,Email)
+                          VALUES(-1, 'Renée', 'A,"B"', 'example@example.invalid')""")
+            db.commit()
+        rows = json.loads(run_report("customers", "--db", self.path, "--format", "json").stdout)
+        lines = run_report("customers", "--db", self.path, "--format", "jsonl").stdout.splitlines()
+        self.assertEqual(rows, [json.loads(line) for line in lines])
+        customer = next(row for row in rows if row["CustomerId"] == -1)
+        self.assertEqual((customer["FirstName"], customer["LastName"]), ("Renée", 'A,"B"'))
+        self.assertIsNone(customer["FirstPurchase"])
+        self.assertEqual(customer["RevenueCents"], 0)
+
+    def test_empty_json_formats(self):
+        for output_format, expected in (("json", "[]\n"), ("jsonl", "")):
+            with self.subTest(output_format=output_format):
+                result = run_report("monthly-sales", "--from-month", "9999-12", "--format", output_format)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, expected)

@@ -1,6 +1,7 @@
 """Run a Chinook analytics report using only the Python standard library."""
 import argparse
 import csv
+import json
 import re
 import sqlite3
 import sys
@@ -70,10 +71,24 @@ def select_rows(db, args):
     return db.execute(sql, params)
 
 
-def write_rows(rows, output):
-    writer = csv.writer(output)
-    writer.writerow([column[0] for column in rows.description])
-    writer.writerows(rows)
+def write_rows(rows, output, format_name):
+    columns = [column[0] for column in rows.description]
+    if format_name == "csv":
+        writer = csv.writer(output)
+        writer.writerow(columns)
+        writer.writerows(rows)
+        return
+
+    if format_name == "json":
+        output.write("[")
+    for index, row in enumerate(rows):
+        if format_name == "json" and index:
+            output.write(",")
+        json.dump(dict(zip(columns, row)), output, ensure_ascii=False, allow_nan=False)
+        if format_name == "jsonl":
+            output.write("\n")
+    if format_name == "json":
+        output.write("]\n")
 
 
 def main(argv=None):
@@ -81,6 +96,8 @@ def main(argv=None):
     parser.add_argument("report", choices=sorted(REPORTS))
     parser.add_argument("--db", type=Path, default=DEFAULT_DB,
                         help="Chinook SQLite database (default: bundled sample)")
+    parser.add_argument("--format", choices=("csv", "json", "jsonl"), default="csv",
+                        help="output format (default: csv)")
     parser.add_argument("--limit", type=positive_int, help="maximum rows to return")
     parser.add_argument("--from-month", type=calendar_month, help="first activity month (YYYY-MM)")
     parser.add_argument("--to-month", type=calendar_month, help="last activity month (YYYY-MM)")
@@ -93,12 +110,12 @@ def main(argv=None):
         uri = args.db.resolve().as_uri() + "?mode=ro"
         with closing(sqlite3.connect(uri, uri=True)) as db:
             open_reports(db)
-            write_rows(select_rows(db, args), sys.stdout)
+            write_rows(select_rows(db, args), sys.stdout, args.format)
     except (OSError, sqlite3.Error) as error:
         parser.exit(2, f"report failed: {error}\n")
     return 0
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(newline="")
+    sys.stdout.reconfigure(encoding="utf-8", newline="")
     sys.exit(main())
