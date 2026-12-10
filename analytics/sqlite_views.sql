@@ -130,4 +130,18 @@ SELECT InvoiceId, CustomerId, InvoiceDate, InvoiceCents, LineCents, DifferenceCe
        DifferenceCents <> 0 AS TotalMismatch
 FROM AnalyticsInvoiceReconciliation
 WHERE LineCount = 0 OR DifferenceCents <> 0;
+CREATE VIEW IF NOT EXISTS AnalyticsRevenueTrend AS
+WITH history AS (
+    SELECT SalesMonth, RevenueCents,
+           LAG(RevenueCents) OVER (ORDER BY SalesMonth) AS PreviousCents,
+           COUNT(*) OVER trailing AS MonthsInWindow,
+           SUM(RevenueCents) OVER trailing AS TrailingCents
+    FROM AnalyticsCalendarSales
+    WINDOW trailing AS (ORDER BY SalesMonth ROWS BETWEEN 2 PRECEDING AND CURRENT ROW)
+)
+SELECT SalesMonth, RevenueCents, PreviousCents,
+       RevenueCents - PreviousCents AS ChangeCents,
+       ROUND(100.0 * (RevenueCents - PreviousCents) / NULLIF(PreviousCents, 0), 2) AS ChangePct,
+       CASE WHEN MonthsInWindow = 3 THEN TrailingCents END AS Rolling3MonthCents
+FROM history;
 COMMIT;

@@ -116,3 +116,21 @@ class ReportTests(unittest.TestCase):
                            r["DifferenceCents"]) for r in findings],
                          [(1, 0, 1, 100), (9998, 1, 0, 0), (9999, 1, 1, 300)])
         self.assertEqual(run_report("invoice-exceptions", "--db", self.path).returncode, 0)
+
+    def test_revenue_trend_keeps_history_across_filter_and_zero_months(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            db.executescript("""
+                DELETE FROM InvoiceLine;
+                DELETE FROM Invoice;
+                INSERT INTO Invoice(InvoiceId,CustomerId,InvoiceDate,Total) VALUES
+                    (1,1,'2022-12-01',1), (2,1,'2023-02-01',2.5), (3,1,'2023-03-01',5);
+            """)
+        result = run_report("revenue-trend", "--db", self.path, "--format", "json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = json.loads(result.stdout)
+        self.assertEqual([(r["PreviousCents"], r["ChangePct"], r["Rolling3MonthCents"])
+                          for r in rows], [(None, None, None), (100, -100, None),
+                                           (0, None, 350), (250, 100, 750)])
+        one = run_report("revenue-trend", "--db", self.path, "--format", "json",
+                         "--from-month", "2023-03")
+        self.assertEqual(json.loads(one.stdout), rows[-1:])

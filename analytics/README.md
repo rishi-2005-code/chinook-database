@@ -79,3 +79,7 @@ Use `--format json` for an array of records or `--format jsonl` for one record p
 ## Invoice audit
 
 Run `python3 analytics/report.py invoice-exceptions --fail-on-findings` to check invoices for missing lines or mismatched totals. Both flags can apply. A positive difference means the invoice header exceeds the sum of its lines. The command emits the findings and exits with status 1 when the flag is set and any are present. Status 0 means the report succeeded and status 2 indicates a command or database error.
+
+## Monthly revenue trends
+
+`revenue-trend` includes the previous calendar month's invoice revenue, absolute and percentage change, and the trailing three-calendar-month total in cents. Missing months within the observed history count as zero. The rolling total starts in the third month, and growth from zero has a null percentage. Month filters preserve the history used in these calculations. This view requires SQLite 3.25 or newer for window functions.
