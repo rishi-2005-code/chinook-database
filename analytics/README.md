@@ -22,6 +22,10 @@ Amounts are integer cents, assuming the sample dataset's two-decimal prices; div
 
 From the repository root, run `python3 analytics/report.py --help` for the report names. Run `python3 analytics/report.py customers --limit 10` for the highest-spending customers. Every report has a stable row order. The optional `--db` argument selects an existing SQLite file.
 
+Monthly reports accept inclusive `--from-month YYYY-MM` and `--to-month YYYY-MM` filters. Either end can be omitted. On the retention report these filter activity month, so acquisition dates and cohort sizes still reflect the full history.
+
+Use `--format json` for an array of records or `--format jsonl` for one record per line. Both formats retain numbers and nulls and stream rows as the query returns them. CSV is the default and writes a header even for empty results.
+
 ## Questions to explore
 
 ```sql
@@ -72,10 +76,6 @@ Installation is repeatable. To update view definitions in a modified copy, drop 
 
 `AnalyticsMonthlyCustomerMix` distinguishes first-purchase-month customers from customers acquired in an earlier month, counting each active customer once per month. Empty months have zero customer counts and a NULL returning percentage. Only valid invoice months participate; acquisition is based on the earliest recorded purchase, not necessarily the customer's true first-ever purchase.
 
-Monthly reports accept inclusive `--from-month YYYY-MM` and `--to-month YYYY-MM` filters. Either end can be omitted. On the retention report these filter activity month, so acquisition dates and cohort sizes still reflect the full history.
-
-Use `--format json` for an array of records or `--format jsonl` for one record per line. Both formats retain numbers and nulls and stream rows as the query returns them. CSV is the default and writes a header even for empty results.
-
 ## Invoice audit
 
 Run `python3 analytics/report.py invoice-exceptions --fail-on-findings` to check invoices for missing lines or mismatched totals. Both flags can apply. A positive difference means the invoice header exceeds the sum of its lines. The command emits the findings and exits with status 1 when the flag is set and any are present. Status 0 means the report succeeded and status 2 indicates a command or database error.
@@ -107,3 +107,7 @@ Use `retention-calendar` to build a cohort heat map. Each cohort has one row per
 ## Save an export
 
 `python3 analytics/report.py artists --format json --output artists.json` publishes a complete UTF-8 export at a new path. Existing files are preserved, including when two exports race for the same name. The destination directory must exist and its filesystem must support hard links. Omit `--output` to stream to standard output.
+
+## Verify report parity
+
+Run `python3 -m unittest discover -s analytics -p 'test_*.py' -v` from the repository root. The suite compares the full ordered CSV output of every command with installed SQL views across both packaged databases and both databases rebuilt from their SQL scripts. Additional fixtures cover gaps in sales history, repeated lines, empty playlists and inconsistent invoices.

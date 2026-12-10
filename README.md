@@ -55,10 +55,12 @@ sqlite3 Chinook.sqlite < ChinookDatabase/DataSources/Chinook_Sqlite.sql
 
 ### Optional SQLite analytics
 
-Run the reports with Python 3.8+ from the repository root. Output is CSV with a header. The command opens the bundled sample read-only and uses connection-local views. Pass `--db path/to/music.sqlite` to use another Chinook database.
+Run the reports with Python 3.8+ and SQLite 3.25+ from the repository root. Output is CSV with a header. The command opens the bundled sample read-only and uses connection-local views. Pass `--db path/to/music.sqlite` to use another Chinook database.
 
 ```bash
 python3 analytics/report.py artists --limit 10
+python3 analytics/report.py track-pairs --limit 5 --format json
+python3 analytics/report.py invoice-exceptions --fail-on-findings
 python3 analytics/report.py --help
 ```
 
