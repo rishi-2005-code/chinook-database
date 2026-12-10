@@ -124,4 +124,10 @@ SELECT s.SalesMonth,
        s.CustomerCount AS ActiveCustomers,
        CASE WHEN s.CustomerCount>0 THEN ROUND(100.0*m.ReturningCustomers/s.CustomerCount,2) END AS ReturningPct
 FROM AnalyticsCalendarSales s LEFT JOIN mix m ON m.SalesMonth=s.SalesMonth;
+CREATE VIEW IF NOT EXISTS AnalyticsInvoiceExceptions AS
+SELECT InvoiceId, CustomerId, InvoiceDate, InvoiceCents, LineCents, DifferenceCents,
+       LineCount = 0 AS MissingLines,
+       DifferenceCents <> 0 AS TotalMismatch
+FROM AnalyticsInvoiceReconciliation
+WHERE LineCount = 0 OR DifferenceCents <> 0;
 COMMIT;

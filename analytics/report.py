@@ -21,6 +21,7 @@ class Report(NamedTuple):
 
 
 REPORTS = {
+    "invoice-exceptions": Report("AnalyticsInvoiceExceptions", "InvoiceId"),
     "artists": Report("AnalyticsArtistSales", "RevenueCents DESC, ArtistId"),
     "billing-countries": Report("AnalyticsBillingCountrySales", "RevenueCents DESC, BillingCountry"),
     "calendar-sales": Report("AnalyticsCalendarSales", "SalesMonth", "SalesMonth"),
@@ -76,19 +77,25 @@ def write_rows(rows, output, format_name):
     if format_name == "csv":
         writer = csv.writer(output)
         writer.writerow(columns)
-        writer.writerows(rows)
-        return
+        count = 0
+        for row in rows:
+            writer.writerow(row)
+            count += 1
+        return count
 
     if format_name == "json":
         output.write("[")
-    for index, row in enumerate(rows):
-        if format_name == "json" and index:
+    count = 0
+    for row in rows:
+        if format_name == "json" and count:
             output.write(",")
         json.dump(dict(zip(columns, row)), output, ensure_ascii=False, allow_nan=False)
+        count += 1
         if format_name == "jsonl":
             output.write("\n")
     if format_name == "json":
         output.write("]\n")
+    return count
 
 
 def main(argv=None):
@@ -101,7 +108,11 @@ def main(argv=None):
     parser.add_argument("--limit", type=positive_int, help="maximum rows to return")
     parser.add_argument("--from-month", type=calendar_month, help="first activity month (YYYY-MM)")
     parser.add_argument("--to-month", type=calendar_month, help="last activity month (YYYY-MM)")
+    parser.add_argument("--fail-on-findings", action="store_true",
+                        help="exit 1 if invoice-exceptions finds any rows")
     args = parser.parse_args(argv)
+    if args.fail_on_findings and args.report != "invoice-exceptions":
+        parser.error("--fail-on-findings requires invoice-exceptions")
     if (args.from_month or args.to_month) and not REPORTS[args.report].month:
         parser.error("this report has no activity month to filter")
     if args.from_month and args.to_month and args.to_month < args.from_month:
@@ -110,10 +121,10 @@ def main(argv=None):
         uri = args.db.resolve().as_uri() + "?mode=ro"
         with closing(sqlite3.connect(uri, uri=True)) as db:
             open_reports(db)
-            write_rows(select_rows(db, args), sys.stdout, args.format)
+            count = write_rows(select_rows(db, args), sys.stdout, args.format)
     except (OSError, sqlite3.Error) as error:
         parser.exit(2, f"report failed: {error}\n")
-    return 0
+    return 1 if args.fail_on_findings and count else 0
 
 
 if __name__ == "__main__":

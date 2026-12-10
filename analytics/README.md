@@ -75,3 +75,7 @@ Installation is repeatable. To update view definitions in a modified copy, drop 
 Monthly reports accept inclusive `--from-month YYYY-MM` and `--to-month YYYY-MM` filters. Either end can be omitted. On the retention report these filter activity month, so acquisition dates and cohort sizes still reflect the full history.
 
 Use `--format json` for an array of records or `--format jsonl` for one record per line. Both formats retain numbers and nulls and stream rows as the query returns them. CSV is the default and writes a header even for empty results.
+
+## Invoice audit
+
+Run `python3 analytics/report.py invoice-exceptions --fail-on-findings` to check invoices for missing lines or mismatched totals. Both flags can apply. A positive difference means the invoice header exceeds the sum of its lines. The command emits the findings and exits with status 1 when the flag is set and any are present. Status 0 means the report succeeded and status 2 indicates a command or database error.

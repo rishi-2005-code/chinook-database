@@ -98,3 +98,21 @@ class ReportTests(unittest.TestCase):
                 result = run_report("monthly-sales", "--from-month", "9999-12", "--format", output_format)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout, expected)
+
+    def test_audit_reports_independent_flags_and_exit_status(self):
+        options = ("invoice-exceptions", "--db", self.path, "--fail-on-findings")
+        self.assertEqual(run_report(*options).returncode, 0)
+        with closing(sqlite3.connect(self.path)) as db:
+            db.executescript("""
+                UPDATE Invoice SET Total = Total + 1 WHERE InvoiceId = 1;
+                INSERT INTO Invoice(InvoiceId,CustomerId,InvoiceDate,Total)
+                VALUES(9998,1,'2022-01-01',0),(9999,1,'2022-01-01',3);
+            """)
+        for fmt in ("json", "jsonl", "csv"):
+            result = run_report(*options, "--format", fmt)
+            self.assertEqual(result.returncode, 1, result.stderr)
+        findings = json.loads(run_report(*options, "--format", "json").stdout)
+        self.assertEqual([(r["InvoiceId"], r["MissingLines"], r["TotalMismatch"],
+                           r["DifferenceCents"]) for r in findings],
+                         [(1, 0, 1, 100), (9998, 1, 0, 0), (9999, 1, 1, 300)])
+        self.assertEqual(run_report("invoice-exceptions", "--db", self.path).returncode, 0)
