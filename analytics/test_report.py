@@ -134,3 +134,21 @@ class ReportTests(unittest.TestCase):
         one = run_report("revenue-trend", "--db", self.path, "--format", "json",
                          "--from-month", "2023-03")
         self.assertEqual(json.loads(one.stdout), rows[-1:])
+
+    def test_track_sales_use_historical_line_prices_and_distinct_buyers(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            db.executescript("""
+                DELETE FROM InvoiceLine;
+                DELETE FROM Invoice;
+                UPDATE Track SET UnitPrice=9.99 WHERE TrackId=1;
+                INSERT INTO Invoice(InvoiceId,CustomerId,InvoiceDate,Total)
+                    VALUES(1,1,'2023-01-01',1),(2,1,'2023-01-02',1);
+                INSERT INTO InvoiceLine(InvoiceLineId,InvoiceId,TrackId,UnitPrice,Quantity)
+                    VALUES(1,1,1,0.29,3),(2,1,1,0.50,1),(3,2,1,0.33,2);
+            """)
+        result = run_report("tracks", "--db", self.path, "--limit", 2, "--format", "json")
+        sold, unsold = json.loads(result.stdout)
+        self.assertEqual((sold["TrackId"], sold["CatalogPriceCents"], sold["RevenueCents"],
+                          sold["Units"], sold["InvoiceCount"], sold["PurchasingCustomers"]),
+                         (1, 999, 203, 6, 2, 1))
+        self.assertEqual((unsold["TrackId"], unsold["RevenueCents"]), (2, 0))

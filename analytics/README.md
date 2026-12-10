@@ -83,3 +83,7 @@ Run `python3 analytics/report.py invoice-exceptions --fail-on-findings` to check
 ## Monthly revenue trends
 
 `revenue-trend` includes the previous calendar month's invoice revenue, absolute and percentage change, and the trailing three-calendar-month total in cents. Missing months within the observed history count as zero. The rolling total starts in the third month, and growth from zero has a null percentage. Month filters preserve the history used in these calculations. This view requires SQLite 3.25 or newer for window functions.
+
+## Track performance
+
+Run `python3 analytics/report.py tracks --limit 20` for the 20 highest-grossing tracks. The report includes the current catalog price, distinct invoices, distinct purchasing customers and units sold. Revenue uses prices recorded on invoice lines. Unsold tracks appear with zero sales.

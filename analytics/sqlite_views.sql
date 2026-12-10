@@ -144,4 +144,18 @@ SELECT SalesMonth, RevenueCents, PreviousCents,
        ROUND(100.0 * (RevenueCents - PreviousCents) / NULLIF(PreviousCents, 0), 2) AS ChangePct,
        CASE WHEN MonthsInWindow = 3 THEN TrailingCents END AS Rolling3MonthCents
 FROM history;
+CREATE VIEW IF NOT EXISTS AnalyticsTrackSales AS
+WITH sales AS (
+    SELECT l.TrackId, COUNT(DISTINCT l.InvoiceId) AS InvoiceCount,
+           COUNT(DISTINCT i.CustomerId) AS PurchasingCustomers, SUM(l.Quantity) AS Units,
+           SUM(CAST(ROUND(l.UnitPrice * 100) AS INTEGER) * l.Quantity) AS RevenueCents
+    FROM InvoiceLine l JOIN Invoice i USING (InvoiceId)
+    GROUP BY l.TrackId
+)
+SELECT t.TrackId, t.Name AS TrackName, t.AlbumId, t.GenreId,
+       CAST(ROUND(t.UnitPrice * 100) AS INTEGER) AS CatalogPriceCents,
+       COALESCE(s.InvoiceCount, 0) AS InvoiceCount,
+       COALESCE(s.PurchasingCustomers, 0) AS PurchasingCustomers,
+       COALESCE(s.Units, 0) AS Units, COALESCE(s.RevenueCents, 0) AS RevenueCents
+FROM Track t LEFT JOIN sales s USING (TrackId);
 COMMIT;
