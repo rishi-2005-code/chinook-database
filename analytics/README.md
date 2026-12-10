@@ -18,6 +18,10 @@ python3 -m unittest discover -s analytics -p 'test_*.py' -v
 
 Amounts are integer cents, assuming the sample dataset's two-decimal prices; divide by 100.0 for display. Invoice totals and line revenue are intentionally distinct measures. If edited data no longer reconciles, genre sales may not sum to invoice revenue. Months without invoices are not materialized; dates should follow Chinook's ISO-style timestamp format. A genre without catalog tracks is not represented. These are SQLite-specific examples, not replacements for the generated multi-engine scripts.
 
+## Run a report without installing views
+
+From the repository root, run `python3 analytics/report.py --help` for the report names. Run `python3 analytics/report.py customers --limit 10` for the highest-spending customers. Every report has a stable row order. The optional `--db` argument selects an existing SQLite file.
+
 ## Questions to explore
 
 ```sql

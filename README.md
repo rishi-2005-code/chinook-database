@@ -55,6 +55,13 @@ sqlite3 Chinook.sqlite < ChinookDatabase/DataSources/Chinook_Sqlite.sql
 
 ### Optional SQLite analytics
 
+Run the reports with Python 3.8+ from the repository root. Output is CSV with a header. The command opens the bundled sample read-only and uses connection-local views. Pass `--db path/to/music.sqlite` to use another Chinook database.
+
+```bash
+python3 analytics/report.py artists --limit 10
+python3 analytics/report.py --help
+```
+
 Explore sales using the [analytics views and examples](analytics/README.md): customer lifetime value, monthly revenue, genre performance and invoice reconciliation. The regression suite tests both generated SQLite primary-key variants, including zero-purchase customers and mismatched invoice totals. GitHub Actions verifies generated and packaged SQLite databases alongside the analytics tests.
 
 ### Development
