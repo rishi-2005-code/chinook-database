@@ -194,4 +194,15 @@ SELECT c.SupportRepId, e.FirstName AS RepFirstName, e.LastName AS RepLastName,
 FROM Customer c JOIN AnalyticsCustomerLifetime s USING (CustomerId)
 LEFT JOIN Employee e ON e.EmployeeId = c.SupportRepId
 GROUP BY c.SupportRepId, e.FirstName, e.LastName;
+CREATE VIEW IF NOT EXISTS AnalyticsRetentionCalendar AS
+WITH cohorts AS (
+    SELECT CohortMonth, CohortSize FROM AnalyticsCustomerRetention WHERE MonthOffset = 0
+)
+SELECT c.CohortMonth, m.SalesMonth AS ActivityMonth,
+       ROW_NUMBER() OVER (PARTITION BY c.CohortMonth ORDER BY m.SalesMonth) - 1 AS MonthOffset,
+       c.CohortSize, COALESCE(r.ActiveCustomers, 0) AS ActiveCustomers,
+       COALESCE(r.RetentionPct, 0.0) AS RetentionPct
+FROM cohorts c JOIN AnalyticsCalendarSales m ON m.SalesMonth >= c.CohortMonth
+LEFT JOIN AnalyticsCustomerRetention r
+       ON r.CohortMonth = c.CohortMonth AND r.ActivityMonth = m.SalesMonth;
 COMMIT;

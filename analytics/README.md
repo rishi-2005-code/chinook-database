@@ -99,3 +99,7 @@ Run `python3 analytics/report.py tracks --limit 20` for the 20 highest-grossing 
 ## Support portfolios
 
 `support-portfolios` groups customers by their currently assigned representative and includes a separate row for unassigned customers when present. It counts all assigned customers, purchasing customers, invoices, units and lifetime invoice revenue. Reassigning a customer moves their entire history to the new portfolio. Employees with no assigned customers have no portfolio row.
+
+## Retention matrix
+
+Use `retention-calendar` to build a cohort heat map. Each cohort has one row per calendar month from its acquisition through the latest valid invoice month anywhere in the database. Inactive months within that interval have zero active customers. Later months have no rows because the sample has no further observations. `retention` still returns only months with activity.

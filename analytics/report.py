@@ -21,6 +21,7 @@ class Report(NamedTuple):
 
 
 REPORTS = {
+    "retention-calendar": Report("AnalyticsRetentionCalendar", "CohortMonth, MonthOffset", "ActivityMonth"),
     "support-portfolios": Report("AnalyticsSupportPortfolios", "RevenueCents DESC, SupportRepId"),
     "track-pairs": Report("AnalyticsTrackPairs", "PairInvoices DESC, TrackAId, TrackBId"),
     "playlists": Report("AnalyticsPlaylistCoverage", "TrackRevenueCents DESC, PlaylistId"),

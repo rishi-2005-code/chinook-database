@@ -204,3 +204,22 @@ class ReportTests(unittest.TestCase):
                           unassigned["RevenueCents"], unassigned["Units"]), (None, 2, 1, 2, 300, 3))
         self.assertEqual((assigned["SupportRepId"], assigned["AssignedCustomers"],
                           assigned["PurchasingCustomers"]), (3, 57, 0))
+
+    def test_retention_calendar_fills_only_observable_cohort_months(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            db.executescript("""
+                DELETE FROM InvoiceLine;
+                DELETE FROM Invoice;
+                INSERT INTO Invoice(InvoiceId,CustomerId,InvoiceDate,Total) VALUES
+                    (1,1,'2022-12-01',1), (2,2,'2022-12-02',1), (3,1,'2023-02-01',1),
+                    (4,3,'2023-02-02',1), (5,3,'2023-02-03',1);
+            """)
+        result = run_report("retention-calendar", "--db", self.path, "--format", "json")
+        rows = json.loads(result.stdout)
+        self.assertEqual([(r["CohortMonth"], r["ActivityMonth"], r["MonthOffset"],
+                           r["ActiveCustomers"], r["RetentionPct"]) for r in rows],
+                         [("2022-12", "2022-12", 0, 2, 100), ("2022-12", "2023-01", 1, 0, 0),
+                          ("2022-12", "2023-02", 2, 1, 50), ("2023-02", "2023-02", 0, 1, 100)])
+        filtered = run_report("retention-calendar", "--db", self.path, "--format", "json",
+                              "--from-month", "2023-02")
+        self.assertEqual(json.loads(filtered.stdout), rows[2:])
