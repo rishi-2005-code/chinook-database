@@ -21,6 +21,7 @@ class Report(NamedTuple):
 
 
 REPORTS = {
+    "playlists": Report("AnalyticsPlaylistCoverage", "TrackRevenueCents DESC, PlaylistId"),
     "tracks": Report("AnalyticsTrackSales", "RevenueCents DESC, TrackId"),
     "revenue-trend": Report("AnalyticsRevenueTrend", "SalesMonth", "SalesMonth"),
     "invoice-exceptions": Report("AnalyticsInvoiceExceptions", "InvoiceId"),

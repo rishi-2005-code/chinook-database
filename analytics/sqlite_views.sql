@@ -158,4 +158,15 @@ SELECT t.TrackId, t.Name AS TrackName, t.AlbumId, t.GenreId,
        COALESCE(s.PurchasingCustomers, 0) AS PurchasingCustomers,
        COALESCE(s.Units, 0) AS Units, COALESCE(s.RevenueCents, 0) AS RevenueCents
 FROM Track t LEFT JOIN sales s USING (TrackId);
+CREATE VIEW IF NOT EXISTS AnalyticsPlaylistCoverage AS
+SELECT p.PlaylistId, p.Name AS PlaylistName, COUNT(t.TrackId) AS CatalogTracks,
+       COUNT(CASE WHEN t.InvoiceCount > 0 THEN 1 END) AS SoldTracks,
+       ROUND(100.0 * COUNT(CASE WHEN t.InvoiceCount > 0 THEN 1 END)
+                   / NULLIF(COUNT(t.TrackId), 0), 2) AS SoldTrackPct,
+       COALESCE(SUM(t.Units), 0) AS TrackUnits,
+       COALESCE(SUM(t.RevenueCents), 0) AS TrackRevenueCents
+FROM Playlist p
+LEFT JOIN PlaylistTrack pt ON pt.PlaylistId = p.PlaylistId
+LEFT JOIN AnalyticsTrackSales t ON t.TrackId = pt.TrackId
+GROUP BY p.PlaylistId, p.Name;
 COMMIT;

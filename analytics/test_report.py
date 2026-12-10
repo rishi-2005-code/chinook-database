@@ -152,3 +152,20 @@ class ReportTests(unittest.TestCase):
                           sold["Units"], sold["InvoiceCount"], sold["PurchasingCustomers"]),
                          (1, 999, 203, 6, 2, 1))
         self.assertEqual((unsold["TrackId"], unsold["RevenueCents"]), (2, 0))
+
+    def test_playlist_coverage_counts_overlapping_and_empty_playlists(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            db.executescript("""
+                DELETE FROM PlaylistTrack;
+                DELETE FROM Playlist;
+                DELETE FROM InvoiceLine;
+                INSERT INTO Playlist(PlaylistId, Name) VALUES(1,'First'),(2,'Second'),(3,'Empty');
+                INSERT INTO PlaylistTrack VALUES(1,1),(1,2),(2,1);
+                INSERT INTO InvoiceLine(InvoiceLineId,InvoiceId,TrackId,UnitPrice,Quantity)
+                    VALUES(1,1,1,0.29,3),(2,2,1,0.50,1);
+            """)
+        result = run_report("playlists", "--db", self.path, "--format", "json")
+        rows = json.loads(result.stdout)
+        self.assertEqual([(r["CatalogTracks"], r["SoldTracks"], r["SoldTrackPct"],
+                           r["TrackUnits"], r["TrackRevenueCents"]) for r in rows],
+                         [(2, 1, 50, 4, 137), (1, 1, 100, 4, 137), (0, 0, None, 0, 0)])

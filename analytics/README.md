@@ -87,3 +87,7 @@ Run `python3 analytics/report.py invoice-exceptions --fail-on-findings` to check
 ## Track performance
 
 Run `python3 analytics/report.py tracks --limit 20` for the 20 highest-grossing tracks. The report includes the current catalog price, distinct invoices, distinct purchasing customers and units sold. Revenue uses prices recorded on invoice lines. Unsold tracks appear with zero sales.
+
+## Playlist coverage
+
+`playlists` measures how many tracks in each playlist have sold and sums the historical sales of its member tracks. The same track can appear in several playlists, so totals overlap. Chinook records playlist membership and purchases separately and cannot attribute a purchase to a playlist. Empty playlists have zero tracks and a null coverage percentage.
