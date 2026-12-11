@@ -272,4 +272,18 @@ WITH history AS (
 SELECT SalesMonth, RevenueCents, PriorYearCents, RevenueCents - PriorYearCents AS ChangeCents,
        ROUND(100.0 * (RevenueCents - PriorYearCents) / NULLIF(PriorYearCents, 0), 2) AS ChangePct
 FROM history;
+CREATE VIEW IF NOT EXISTS AnalyticsSecondPurchases AS
+WITH purchases AS (
+    SELECT CustomerId, InvoiceId, date(InvoiceDate) AS PurchaseDay,
+           ROW_NUMBER() OVER (PARTITION BY CustomerId ORDER BY julianday(InvoiceDate), InvoiceId) AS Sequence
+    FROM Invoice WHERE julianday(InvoiceDate) IS NOT NULL
+), first_two AS (
+    SELECT CustomerId, MIN(PurchaseDay) AS FirstDay,
+           MAX(CASE WHEN Sequence = 2 THEN PurchaseDay END) AS SecondDay,
+           MAX(CASE WHEN Sequence = 2 THEN InvoiceId END) AS SecondInvoiceId
+    FROM purchases WHERE Sequence <= 2 GROUP BY CustomerId
+)
+SELECT CustomerId, FirstDay, substr(FirstDay, 1, 7) AS FirstMonth, SecondDay, SecondInvoiceId,
+       CAST(julianday(SecondDay) - julianday(FirstDay) AS INTEGER) AS DaysToSecondInvoice
+FROM first_two;
 COMMIT;

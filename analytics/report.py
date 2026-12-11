@@ -23,6 +23,7 @@ class Report(NamedTuple):
 
 
 REPORTS = {
+    "second-purchases": Report("AnalyticsSecondPurchases", "CustomerId", "FirstMonth"),
     "year-over-year": Report("AnalyticsYearOverYearSales", "SalesMonth", "SalesMonth"),
     "price-variance": Report("AnalyticsTrackPriceVariance", "TrackId"),
     "order-values": Report("AnalyticsMonthlyOrderValues", "SalesMonth", "SalesMonth"),

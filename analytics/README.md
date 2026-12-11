@@ -139,3 +139,7 @@ Use `python3 analytics/report.py price-variance` to find tracks sold at prices d
 ## Year-over-year revenue
 
 Run `python3 analytics/report.py year-over-year` to compare each month with the same calendar month a year earlier. A missing month within the recorded history contributes zero revenue. A comparison outside the observed range yields null, as does percentage growth from zero.
+
+## Second purchase conversion
+
+Run `python3 analytics/report.py second-purchases --from-month 2010-01` to follow buyers acquired in or after a given month. The report identifies each buyer's second dated invoice and the calendar days it took. Same-day repeat invoices take zero days. A buyer with one dated invoice has a null second purchase.
