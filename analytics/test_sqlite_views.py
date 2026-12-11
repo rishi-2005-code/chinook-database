@@ -202,6 +202,18 @@ class AnalyticsTests(unittest.TestCase):
                               "WHERE SalesMonth >= '2030-01' ORDER BY SalesMonth").fetchall()
             self.assertEqual(rows, [(100.5, 100.5), (200, 500)])
 
+    def test_price_variance(self):
+        for db in self.databases():
+            db.executescript("""
+                DELETE FROM InvoiceLine;
+                UPDATE Track SET UnitPrice = 1.10 WHERE TrackId = 1;
+                INSERT INTO InvoiceLine (InvoiceLineId, InvoiceId, TrackId, UnitPrice, Quantity)
+                VALUES (1, 1, 1, 1, 3), (2, 1, 1, 1.25, 2), (3, 1, 1, 1.10, 8);
+            """)
+            self.assertEqual(db.execute("SELECT TrackId, DifferentlyPricedLines, AffectedUnits, "
+                                        "NetVarianceCents FROM AnalyticsTrackPriceVariance").fetchall(),
+                             [(1, 2, 5, 0)])
+
     def test_idempotent_install(self):
         for db in self.databases():
             before = self.one(db,"SELECT SUM(RevenueCents) FROM AnalyticsCustomerLifetime")

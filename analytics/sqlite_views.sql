@@ -255,4 +255,12 @@ SELECT SalesMonth, COUNT(*) AS InvoiceCount, MIN(InvoiceCents) AS MinCents,
                 THEN InvoiceCents END) AS MedianCents,
        MAX(InvoiceCents) AS MaxCents, ROUND(AVG(InvoiceCents), 2) AS MeanCents
 FROM ranked GROUP BY SalesMonth;
+CREATE VIEW IF NOT EXISTS AnalyticsTrackPriceVariance AS
+SELECT t.TrackId, t.Name AS TrackName, COUNT(*) AS DifferentlyPricedLines,
+       SUM(l.Quantity) AS AffectedUnits,
+       SUM((CAST(ROUND(l.UnitPrice * 100) AS INTEGER)
+          - CAST(ROUND(t.UnitPrice * 100) AS INTEGER)) * l.Quantity) AS NetVarianceCents
+FROM InvoiceLine l JOIN Track t USING (TrackId)
+WHERE ROUND(l.UnitPrice * 100) <> ROUND(t.UnitPrice * 100)
+GROUP BY t.TrackId, t.Name;
 COMMIT;

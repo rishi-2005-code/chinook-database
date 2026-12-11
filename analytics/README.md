@@ -131,3 +131,7 @@ Run `python3 analytics/report.py purchase-intervals --from-month 2010-01` to mea
 ## Order value distribution
 
 Run `python3 analytics/report.py order-values` for monthly minimum, median, mean and maximum invoice totals in cents. The median averages the two middle invoices in an even-sized month and can include half a cent. Only months with dated invoices appear.
+
+## Historical and current prices
+
+Use `python3 analytics/report.py price-variance` to find tracks sold at prices different from their current catalog price. Net variance multiplies each price difference by the units on that line. A zero net variance can include offsetting sales above and below today's price.
