@@ -146,6 +146,15 @@ class AnalyticsTests(unittest.TestCase):
             rows=db.execute("SELECT SalesMonth,NewCustomers,ReturningCustomers,ActiveCustomers,ReturningPct FROM AnalyticsMonthlyCustomerMix WHERE SalesMonth BETWEEN '2030-12' AND '2031-02' ORDER BY SalesMonth").fetchall()
             self.assertEqual(rows,[('2030-12',1,0,1,0.0),('2031-01',0,0,0,None),('2031-02',0,1,1,100.0)])
 
+    def test_albums(self):
+        for db in self.databases():
+            db.execute("INSERT INTO Album (AlbumId, Title, ArtistId) VALUES (9999, 'Empty album', 1)")
+            row = db.execute("SELECT CatalogTracks, SoldTracks, Units, RevenueCents "
+                             "FROM AnalyticsAlbumSales WHERE AlbumId = 9999").fetchone()
+            self.assertEqual(row, (0, 0, 0, 0))
+            expected = self.one(db, "SELECT COUNT(*) FROM Track WHERE AlbumId IS NOT NULL")
+            self.assertEqual(self.one(db, "SELECT SUM(CatalogTracks) FROM AnalyticsAlbumSales"), expected)
+
     def test_idempotent_install(self):
         for db in self.databases():
             before = self.one(db,"SELECT SUM(RevenueCents) FROM AnalyticsCustomerLifetime")

@@ -111,3 +111,7 @@ Use `retention-calendar` to build a cohort heat map. Each cohort has one row per
 ## Verify report parity
 
 Run `python3 -m unittest discover -s analytics -p 'test_*.py' -v` from the repository root. The suite compares the full ordered CSV output of every command with installed SQL views across both packaged databases and both databases rebuilt from their SQL scripts. Additional fixtures cover gaps in sales history, repeated lines, empty playlists and inconsistent invoices.
+
+## Album performance
+
+Use `python3 analytics/report.py albums --limit 10` to rank albums by historical line revenue. Each row counts catalog tracks and tracks with a sale. Empty albums remain visible. Tracks with no assigned album are excluded.

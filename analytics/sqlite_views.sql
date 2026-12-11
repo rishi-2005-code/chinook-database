@@ -205,4 +205,10 @@ SELECT c.CohortMonth, m.SalesMonth AS ActivityMonth,
 FROM cohorts c JOIN AnalyticsCalendarSales m ON m.SalesMonth >= c.CohortMonth
 LEFT JOIN AnalyticsCustomerRetention r
        ON r.CohortMonth = c.CohortMonth AND r.ActivityMonth = m.SalesMonth;
+CREATE VIEW IF NOT EXISTS AnalyticsAlbumSales AS
+SELECT a.AlbumId, a.Title, a.ArtistId, COUNT(t.TrackId) AS CatalogTracks,
+       COUNT(CASE WHEN t.InvoiceCount > 0 THEN 1 END) AS SoldTracks,
+       COALESCE(SUM(t.Units), 0) AS Units, COALESCE(SUM(t.RevenueCents), 0) AS RevenueCents
+FROM Album a LEFT JOIN AnalyticsTrackSales t USING (AlbumId)
+GROUP BY a.AlbumId, a.Title, a.ArtistId;
 COMMIT;
