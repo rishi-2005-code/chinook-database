@@ -286,4 +286,18 @@ WITH purchases AS (
 SELECT CustomerId, FirstDay, substr(FirstDay, 1, 7) AS FirstMonth, SecondDay, SecondInvoiceId,
        CAST(julianday(SecondDay) - julianday(FirstDay) AS INTEGER) AS DaysToSecondInvoice
 FROM first_two;
+CREATE VIEW IF NOT EXISTS AnalyticsRevenueConcentration AS
+WITH tiers AS (
+    SELECT RevenueCents, COUNT(*) AS CustomersAtTier, SUM(RevenueCents) AS TierCents
+    FROM AnalyticsCustomerLifetime WHERE InvoiceCount > 0 GROUP BY RevenueCents
+), running AS (
+    SELECT RevenueCents, CustomersAtTier,
+           SUM(CustomersAtTier) OVER (ORDER BY RevenueCents DESC) AS CumulativeCustomers,
+           SUM(TierCents) OVER (ORDER BY RevenueCents DESC) AS CumulativeCents,
+           SUM(TierCents) OVER () AS TotalCents
+    FROM tiers
+)
+SELECT RevenueCents, CustomersAtTier, CumulativeCustomers, CumulativeCents,
+       ROUND(100.0 * CumulativeCents / NULLIF(TotalCents, 0), 2) AS CumulativeRevenuePct
+FROM running;
 COMMIT;

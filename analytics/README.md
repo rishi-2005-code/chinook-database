@@ -143,3 +143,7 @@ Run `python3 analytics/report.py year-over-year` to compare each month with the 
 ## Second purchase conversion
 
 Run `python3 analytics/report.py second-purchases --from-month 2010-01` to follow buyers acquired in or after a given month. The report identifies each buyer's second dated invoice and the calendar days it took. Same-day repeat invoices take zero days. A buyer with one dated invoice has a null second purchase.
+
+## Customer revenue concentration
+
+Use `python3 analytics/report.py revenue-concentration` to find how many purchasing customers account for a given share of invoice revenue. Customers with equal lifetime spend enter together. Each row gives the cumulative customer count and cumulative revenue percentage through that spending tier.

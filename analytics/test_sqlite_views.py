@@ -241,6 +241,20 @@ class AnalyticsTests(unittest.TestCase):
                               "FROM AnalyticsSecondPurchases ORDER BY CustomerId").fetchall()
             self.assertEqual(rows, [(1, 3, 0), (2, None, None)])
 
+    def test_revenue_concentration(self):
+        for db in self.databases():
+            db.executescript("""
+                DELETE FROM InvoiceLine;
+                DELETE FROM Invoice;
+                INSERT INTO Invoice (InvoiceId, CustomerId, InvoiceDate, Total) VALUES
+                    (1, 1, '2020-01-01', 1), (2, 2, '2020-01-01', 2),
+                    (3, 1, '2020-02-01', 1), (4, 3, '2020-01-01', 1);
+            """)
+            rows = db.execute("SELECT * FROM AnalyticsRevenueConcentration ORDER BY RevenueCents DESC").fetchall()
+            self.assertEqual(rows, [(200, 2, 2, 400, 80.0), (100, 1, 3, 500, 100.0)])
+            db.execute("UPDATE Invoice SET Total=0")
+            self.assertIsNone(self.one(db, "SELECT CumulativeRevenuePct FROM AnalyticsRevenueConcentration"))
+
     def test_idempotent_install(self):
         for db in self.databases():
             before = self.one(db,"SELECT SUM(RevenueCents) FROM AnalyticsCustomerLifetime")
