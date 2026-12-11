@@ -159,3 +159,7 @@ Use `python3 analytics/report.py tracks --limit 20 --offset 20` for the second p
 ## Choose output columns
 
 Use `python3 analytics/report.py tracks --column TrackName --column TrackId --limit 5` to export just the track names and IDs of the five highest-grossing tracks. Repeat `--column` in the desired order using names from the CSV header. The report keeps its original sorting and filtering.
+
+## Compressed exports
+
+Use `python3 analytics/report.py tracks --format jsonl --output tracks.jsonl.gz` to stream a compressed export to disk. The `.gz` suffix selects gzip for any output format. The completed export appears at the destination only after compression finishes. Existing files are preserved.

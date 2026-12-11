@@ -302,3 +302,17 @@ class ReportTests(unittest.TestCase):
             result = run_report("tracks", *columns)
             self.assertEqual(result.returncode, 2)
             self.assertEqual(result.stdout, "")
+
+    def test_gzip_export_round_trip_and_no_clobber(self):
+        import gzip
+        destination = self.path.with_name("customers.jsonl.gz")
+        options = ("customers", "--db", self.path, "--format", "jsonl")
+        result = run_report(*options, "--output", destination)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        expected = run_report(*options)
+        self.assertEqual(expected.returncode, 0, expected.stderr)
+        self.assertEqual(gzip.decompress(destination.read_bytes()).decode("utf-8"), expected.stdout)
+        original = destination.read_bytes()
+        self.assertEqual(run_report(*options, "--limit", 1, "--output", destination).returncode, 2)
+        self.assertEqual(destination.read_bytes(), original)
+        self.assertEqual(list(destination.parent.glob(".chinook-report-*")), [])

@@ -1,6 +1,8 @@
 """Run a Chinook analytics report using only the Python standard library."""
 import argparse
 import csv
+import gzip
+import io
 import json
 import os
 import re
@@ -148,10 +150,16 @@ def output_stream(destination, database):
 
     # Linking the completed sibling file also rejects a competing writer atomically.
     temp = tempfile.NamedTemporaryFile(dir=destination.parent, prefix=".chinook-report-",
-                                       mode="w", encoding="utf-8", newline="", delete=False)
+                                       mode="wb", delete=False)
     try:
         with temp:
-            yield temp
+            if destination.suffix.lower() == ".gz":
+                with gzip.GzipFile(filename="", fileobj=temp, mode="wb", mtime=0) as compressed:
+                    with io.TextIOWrapper(compressed, encoding="utf-8", newline="") as output:
+                        yield output
+            else:
+                with io.TextIOWrapper(temp, encoding="utf-8", newline="") as output:
+                    yield output
         os.link(temp.name, destination)
     finally:
         Path(temp.name).unlink(missing_ok=True)
@@ -162,7 +170,7 @@ def main(argv=None):
     parser.add_argument("report", choices=sorted(REPORTS))
     parser.add_argument("--db", type=Path, default=DEFAULT_DB,
                         help="Chinook SQLite database (default: bundled sample)")
-    parser.add_argument("--output", type=Path, help="publish the export to a new file")
+    parser.add_argument("--output", type=Path, help="publish the export to a new file (.gz for gzip compression)")
     parser.add_argument("--format", choices=("csv", "tsv", "json", "jsonl"), default="csv",
                         help="output format (default: csv)")
     parser.add_argument("--limit", type=positive_int, help="maximum rows to return")
