@@ -147,3 +147,7 @@ Run `python3 analytics/report.py second-purchases --from-month 2010-01` to follo
 ## Customer revenue concentration
 
 Use `python3 analytics/report.py revenue-concentration` to find how many purchasing customers account for a given share of invoice revenue. Customers with equal lifetime spend enter together. Each row gives the cumulative customer count and cumulative revenue percentage through that spending tier.
+
+## Tab-separated exports
+
+Run `python3 analytics/report.py albums --format tsv --output albums.tsv` for a tab-delimited export with column headers. Fields containing tabs, quotes or line breaks are quoted so a tabular reader can recover the original text.

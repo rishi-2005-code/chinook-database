@@ -261,3 +261,12 @@ class ReportTests(unittest.TestCase):
             if suffix:
                 self.assertFalse(Path(dest).exists())
         self.assertEqual(self.path.read_bytes(), before)
+
+    def test_tsv_quotes_embedded_delimiters(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            db.execute("UPDATE Album SET Title = ? WHERE AlbumId = 1", ('Live\t"cut"\nEncore',))
+            db.commit()
+        result = run_report("albums", "--db", self.path, "--format", "tsv")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = csv.DictReader(io.StringIO(result.stdout), delimiter="\t")
+        self.assertEqual(next(row["Title"] for row in rows if row["AlbumId"] == "1"), 'Live\t"cut"\nEncore')

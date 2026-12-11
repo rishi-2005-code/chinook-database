@@ -91,8 +91,8 @@ def select_rows(db, args):
 
 def write_rows(rows, output, format_name):
     columns = [column[0] for column in rows.description]
-    if format_name == "csv":
-        writer = csv.writer(output)
+    if format_name in ("csv", "tsv"):
+        writer = csv.writer(output, delimiter="\t" if format_name == "tsv" else ",")
         writer.writerow(columns)
         count = 0
         for row in rows:
@@ -143,7 +143,7 @@ def main(argv=None):
     parser.add_argument("--db", type=Path, default=DEFAULT_DB,
                         help="Chinook SQLite database (default: bundled sample)")
     parser.add_argument("--output", type=Path, help="publish the export to a new file")
-    parser.add_argument("--format", choices=("csv", "json", "jsonl"), default="csv",
+    parser.add_argument("--format", choices=("csv", "tsv", "json", "jsonl"), default="csv",
                         help="output format (default: csv)")
     parser.add_argument("--limit", type=positive_int, help="maximum rows to return")
     parser.add_argument("--from-month", type=calendar_month, help="first activity month (YYYY-MM)")
