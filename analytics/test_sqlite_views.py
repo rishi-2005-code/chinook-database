@@ -214,6 +214,20 @@ class AnalyticsTests(unittest.TestCase):
                                         "NetVarianceCents FROM AnalyticsTrackPriceVariance").fetchall(),
                              [(1, 2, 5, 0)])
 
+    def test_year_over_year(self):
+        for db in self.databases():
+            db.executescript("""
+                DELETE FROM InvoiceLine;
+                DELETE FROM Invoice;
+                INSERT INTO Invoice (InvoiceId, CustomerId, InvoiceDate, Total) VALUES
+                    (1, 1, '2019-02-01', 2), (2, 1, '2020-02-29', 3), (3, 1, '2020-03-01', 5);
+            """)
+            rows = db.execute("SELECT SalesMonth, PriorYearCents, ChangeCents, ChangePct "
+                              "FROM AnalyticsYearOverYearSales "
+                              "WHERE SalesMonth IN ('2019-02','2020-02','2020-03') ORDER BY SalesMonth").fetchall()
+            self.assertEqual(rows, [('2019-02', None, None, None), ('2020-02', 200, 100, 50.0),
+                                    ('2020-03', 0, 500, None)])
+
     def test_idempotent_install(self):
         for db in self.databases():
             before = self.one(db,"SELECT SUM(RevenueCents) FROM AnalyticsCustomerLifetime")

@@ -135,3 +135,7 @@ Run `python3 analytics/report.py order-values` for monthly minimum, median, mean
 ## Historical and current prices
 
 Use `python3 analytics/report.py price-variance` to find tracks sold at prices different from their current catalog price. Net variance multiplies each price difference by the units on that line. A zero net variance can include offsetting sales above and below today's price.
+
+## Year-over-year revenue
+
+Run `python3 analytics/report.py year-over-year` to compare each month with the same calendar month a year earlier. A missing month within the recorded history contributes zero revenue. A comparison outside the observed range yields null, as does percentage growth from zero.

@@ -263,4 +263,13 @@ SELECT t.TrackId, t.Name AS TrackName, COUNT(*) AS DifferentlyPricedLines,
 FROM InvoiceLine l JOIN Track t USING (TrackId)
 WHERE ROUND(l.UnitPrice * 100) <> ROUND(t.UnitPrice * 100)
 GROUP BY t.TrackId, t.Name;
+CREATE VIEW IF NOT EXISTS AnalyticsYearOverYearSales AS
+WITH history AS (
+    SELECT SalesMonth, RevenueCents,
+           LAG(RevenueCents, 12) OVER (ORDER BY SalesMonth) AS PriorYearCents
+    FROM AnalyticsCalendarSales
+)
+SELECT SalesMonth, RevenueCents, PriorYearCents, RevenueCents - PriorYearCents AS ChangeCents,
+       ROUND(100.0 * (RevenueCents - PriorYearCents) / NULLIF(PriorYearCents, 0), 2) AS ChangePct
+FROM history;
 COMMIT;
