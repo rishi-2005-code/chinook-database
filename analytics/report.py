@@ -23,6 +23,7 @@ class Report(NamedTuple):
 
 
 REPORTS = {
+    "media-types": Report("AnalyticsMediaTypeSales", "RevenueCents DESC, MediaTypeId"),
     "albums": Report("AnalyticsAlbumSales", "RevenueCents DESC, AlbumId"),
     "retention-calendar": Report("AnalyticsRetentionCalendar", "CohortMonth, MonthOffset", "ActivityMonth"),
     "support-portfolios": Report("AnalyticsSupportPortfolios", "RevenueCents DESC, SupportRepId"),

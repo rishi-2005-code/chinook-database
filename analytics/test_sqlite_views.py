@@ -155,6 +155,17 @@ class AnalyticsTests(unittest.TestCase):
             expected = self.one(db, "SELECT COUNT(*) FROM Track WHERE AlbumId IS NOT NULL")
             self.assertEqual(self.one(db, "SELECT SUM(CatalogTracks) FROM AnalyticsAlbumSales"), expected)
 
+    def test_media_types(self):
+        for db in self.databases():
+            db.execute("INSERT INTO MediaType (MediaTypeId, Name) VALUES (9999, 'Test format')")
+            self.assertEqual(db.execute("SELECT CatalogTracks, CatalogMilliseconds, Units, RevenueCents "
+                                        "FROM AnalyticsMediaTypeSales WHERE MediaTypeId=9999").fetchone(),
+                             (0, 0, 0, 0))
+            self.assertEqual(self.one(db, "SELECT SUM(CatalogMilliseconds) FROM AnalyticsMediaTypeSales"),
+                             self.one(db, "SELECT SUM(Milliseconds) FROM Track"))
+            self.assertEqual(self.one(db, "SELECT SUM(Units) FROM AnalyticsMediaTypeSales"),
+                             self.one(db, "SELECT SUM(Quantity) FROM InvoiceLine"))
+
     def test_idempotent_install(self):
         for db in self.databases():
             before = self.one(db,"SELECT SUM(RevenueCents) FROM AnalyticsCustomerLifetime")

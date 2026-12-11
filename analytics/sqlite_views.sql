@@ -211,4 +211,11 @@ SELECT a.AlbumId, a.Title, a.ArtistId, COUNT(t.TrackId) AS CatalogTracks,
        COALESCE(SUM(t.Units), 0) AS Units, COALESCE(SUM(t.RevenueCents), 0) AS RevenueCents
 FROM Album a LEFT JOIN AnalyticsTrackSales t USING (AlbumId)
 GROUP BY a.AlbumId, a.Title, a.ArtistId;
+CREATE VIEW IF NOT EXISTS AnalyticsMediaTypeSales AS
+SELECT m.MediaTypeId, m.Name AS MediaTypeName, COUNT(t.TrackId) AS CatalogTracks,
+       COALESCE(SUM(t.Milliseconds), 0) AS CatalogMilliseconds,
+       COALESCE(SUM(s.Units), 0) AS Units, COALESCE(SUM(s.RevenueCents), 0) AS RevenueCents
+FROM MediaType m LEFT JOIN Track t USING (MediaTypeId)
+LEFT JOIN AnalyticsTrackSales s USING (TrackId)
+GROUP BY m.MediaTypeId, m.Name;
 COMMIT;

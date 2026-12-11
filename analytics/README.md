@@ -115,3 +115,7 @@ Run `python3 -m unittest discover -s analytics -p 'test_*.py' -v` from the repos
 ## Album performance
 
 Use `python3 analytics/report.py albums --limit 10` to rank albums by historical line revenue. Each row counts catalog tracks and tracks with a sale. Empty albums remain visible. Tracks with no assigned album are excluded.
+
+## Media formats
+
+Use `python3 analytics/report.py media-types` to compare catalog size, total playing time in milliseconds, units purchased and line revenue across formats. Playing time counts each catalog track once.
