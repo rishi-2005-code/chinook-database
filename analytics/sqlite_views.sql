@@ -228,4 +228,16 @@ SELECT b.DistinctTracks, COUNT(*) AS InvoiceCount, SUM(r.Units) AS Units,
        SUM(r.InvoiceCents) AS RevenueCents
 FROM baskets b JOIN AnalyticsInvoiceReconciliation r USING (InvoiceId)
 GROUP BY b.DistinctTracks;
+CREATE VIEW IF NOT EXISTS AnalyticsPurchaseIntervals AS
+WITH days AS (
+    SELECT DISTINCT CustomerId, date(InvoiceDate) AS PurchaseDay
+    FROM Invoice WHERE date(InvoiceDate) IS NOT NULL
+), history AS (
+    SELECT CustomerId, PurchaseDay,
+           LAG(PurchaseDay) OVER (PARTITION BY CustomerId ORDER BY PurchaseDay) AS PreviousDay
+    FROM days
+)
+SELECT CustomerId, PurchaseDay, substr(PurchaseDay, 1, 7) AS PurchaseMonth, PreviousDay,
+       CAST(julianday(PurchaseDay) - julianday(PreviousDay) AS INTEGER) AS DaysSincePurchase
+FROM history;
 COMMIT;

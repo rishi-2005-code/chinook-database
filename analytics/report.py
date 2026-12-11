@@ -23,6 +23,7 @@ class Report(NamedTuple):
 
 
 REPORTS = {
+    "purchase-intervals": Report("AnalyticsPurchaseIntervals", "CustomerId, PurchaseDay", "PurchaseMonth"),
     "basket-sizes": Report("AnalyticsBasketSizes", "DistinctTracks"),
     "media-types": Report("AnalyticsMediaTypeSales", "RevenueCents DESC, MediaTypeId"),
     "albums": Report("AnalyticsAlbumSales", "RevenueCents DESC, AlbumId"),

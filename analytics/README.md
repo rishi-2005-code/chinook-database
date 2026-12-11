@@ -123,3 +123,7 @@ Use `python3 analytics/report.py media-types` to compare catalog size, total pla
 ## Basket size distribution
 
 Run `python3 analytics/report.py basket-sizes` to see how many invoices contain each number of distinct tracks. Repeated lines and multiple units of the same track count as one selection. The zero-track bucket includes invoices with no lines, and revenue uses invoice totals.
+
+## Days between purchases
+
+Run `python3 analytics/report.py purchase-intervals --from-month 2010-01` to measure gaps between distinct purchase dates per customer. Each customer's first recorded day has a null interval. The preceding purchase can fall before the requested month range.

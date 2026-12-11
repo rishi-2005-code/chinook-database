@@ -179,6 +179,19 @@ class AnalyticsTests(unittest.TestCase):
             self.assertEqual(db.execute("SELECT * FROM AnalyticsBasketSizes ORDER BY DistinctTracks").fetchall(),
                              [(0, 1, 0, 0), (1, 1, 3, 300)])
 
+    def test_purchase_intervals(self):
+        for db in self.databases():
+            db.executescript("""
+                DELETE FROM InvoiceLine;
+                DELETE FROM Invoice;
+                INSERT INTO Invoice (InvoiceId, CustomerId, InvoiceDate, Total) VALUES
+                    (1, 1, '2020-02-28 22:00', 1), (2, 1, '2020-02-28 23:00', 1),
+                    (3, 1, '2020-03-01', 1), (4, 2, '2020-03-01', 1), (5, 1, 'unknown', 1);
+            """)
+            rows = db.execute("SELECT CustomerId, PreviousDay, DaysSincePurchase "
+                              "FROM AnalyticsPurchaseIntervals ORDER BY CustomerId, PurchaseDay").fetchall()
+            self.assertEqual(rows, [(1, None, None), (1, '2020-02-28', 2), (2, None, None)])
+
     def test_idempotent_install(self):
         for db in self.databases():
             before = self.one(db,"SELECT SUM(RevenueCents) FROM AnalyticsCustomerLifetime")
