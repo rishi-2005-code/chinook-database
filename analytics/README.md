@@ -151,3 +151,7 @@ Use `python3 analytics/report.py revenue-concentration` to find how many purchas
 ## Tab-separated exports
 
 Run `python3 analytics/report.py albums --format tsv --output albums.tsv` for a tab-delimited export with column headers. Fields containing tabs, quotes or line breaks are quoted so a tabular reader can recover the original text.
+
+## Page through results
+
+Use `python3 analytics/report.py tracks --limit 20 --offset 20` for the second page of a stable ranking. Offsets count rows after all report filters. Keep the source database fixed between page requests. Audit exit checks require an offset of zero.

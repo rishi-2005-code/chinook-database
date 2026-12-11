@@ -270,3 +270,15 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         rows = csv.DictReader(io.StringIO(result.stdout), delimiter="\t")
         self.assertEqual(next(row["Title"] for row in rows if row["AlbumId"] == "1"), 'Live\t"cut"\nEncore')
+
+    def test_offset_paginates_ranked_rows(self):
+        def page(*options):
+            result = run_report("tracks", "--format", "json", *options)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return json.loads(result.stdout)
+        self.assertEqual(page("--limit", 2, "--offset", 2), page("--limit", 4)[2:])
+        self.assertEqual(page("--limit", 2, "--offset", 10000), [])
+        for options in [("--offset", 1), ("--limit", 2, "--offset", -1),
+                        ("--limit", 2, "--offset", 2**63),
+                        ("--fail-on-findings", "--limit", 2, "--offset", 1)]:
+            self.assertEqual(run_report("invoice-exceptions", *options).returncode, 2)

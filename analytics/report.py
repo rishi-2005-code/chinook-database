@@ -58,6 +58,13 @@ def positive_int(value):
     return number
 
 
+def row_offset(value):
+    number = int(value)
+    if not 0 <= number <= 2**63 - 1:
+        raise argparse.ArgumentTypeError("expected a nonnegative SQLite integer")
+    return number
+
+
 def calendar_month(value):
     if not re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", value):
         raise argparse.ArgumentTypeError("use YYYY-MM with a month between 01 and 12")
@@ -86,6 +93,9 @@ def select_rows(db, args):
     if args.limit is not None:
         sql += " LIMIT ?"
         params.append(args.limit)
+        if args.offset:
+            sql += " OFFSET ?"
+            params.append(args.offset)
     return db.execute(sql, params)
 
 
@@ -146,11 +156,14 @@ def main(argv=None):
     parser.add_argument("--format", choices=("csv", "tsv", "json", "jsonl"), default="csv",
                         help="output format (default: csv)")
     parser.add_argument("--limit", type=positive_int, help="maximum rows to return")
+    parser.add_argument("--offset", type=row_offset, default=0, help="rows to skip before --limit")
     parser.add_argument("--from-month", type=calendar_month, help="first activity month (YYYY-MM)")
     parser.add_argument("--to-month", type=calendar_month, help="last activity month (YYYY-MM)")
     parser.add_argument("--fail-on-findings", action="store_true",
                         help="exit 1 if invoice-exceptions finds any rows")
     args = parser.parse_args(argv)
+    if args.offset and (args.limit is None or args.fail_on_findings):
+        parser.error("a nonzero --offset requires --limit and cannot be used with --fail-on-findings")
     if args.fail_on_findings and args.report != "invoice-exceptions":
         parser.error("--fail-on-findings requires invoice-exceptions")
     if (args.from_month or args.to_month) and not REPORTS[args.report].month:
