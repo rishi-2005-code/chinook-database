@@ -155,3 +155,7 @@ Run `python3 analytics/report.py albums --format tsv --output albums.tsv` for a 
 ## Page through results
 
 Use `python3 analytics/report.py tracks --limit 20 --offset 20` for the second page of a stable ranking. Offsets count rows after all report filters. Keep the source database fixed between page requests. Audit exit checks require an offset of zero.
+
+## Choose output columns
+
+Use `python3 analytics/report.py tracks --column TrackName --column TrackId --limit 5` to export just the track names and IDs of the five highest-grossing tracks. Repeat `--column` in the desired order using names from the CSV header. The report keeps its original sorting and filtering.

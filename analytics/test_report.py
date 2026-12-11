@@ -282,3 +282,23 @@ class ReportTests(unittest.TestCase):
                         ("--limit", 2, "--offset", 2**63),
                         ("--fail-on-findings", "--limit", 2, "--offset", 1)]:
             self.assertEqual(run_report("invoice-exceptions", *options).returncode, 2)
+
+    def test_column_projection_preserves_ranking(self):
+        for fmt in ("csv", "tsv", "json", "jsonl"):
+            with self.subTest(fmt=fmt):
+                result = run_report("tracks", "--format", fmt, "--limit", 2,
+                                    "--column", "TrackName", "--column", "TrackId")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                if fmt == "json":
+                    rows = json.loads(result.stdout)
+                elif fmt == "jsonl":
+                    rows = [json.loads(line) for line in result.stdout.splitlines()]
+                else:
+                    rows = list(csv.DictReader(io.StringIO(result.stdout), delimiter="\t" if fmt == "tsv" else ","))
+                self.assertEqual(list(rows[0]), ["TrackName", "TrackId"])
+                original = json.loads(run_report("tracks", "--format", "json", "--limit", 2).stdout)
+                self.assertEqual([int(row["TrackId"]) for row in rows], [row["TrackId"] for row in original])
+        for columns in [("--column", "Missing"), ("--column", "TrackId", "--column", "TrackId")]:
+            result = run_report("tracks", *columns)
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(result.stdout, "")

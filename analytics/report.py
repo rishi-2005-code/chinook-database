@@ -80,7 +80,17 @@ def open_reports(db):
 
 def select_rows(db, args):
     report = REPORTS[args.report]
-    sql = f"SELECT * FROM {report.view}"
+    projection = "*"
+    if args.column:
+        metadata = db.execute(f"SELECT * FROM {report.view} LIMIT 0").description
+        available = {column[0] for column in metadata}
+        if len(set(args.column)) != len(args.column):
+            raise ValueError("each --column must be unique")
+        for name in args.column:
+            if name not in available:
+                raise ValueError(f"unknown column {name!r}; choose from {', '.join(sorted(available))}")
+        projection = ", ".join('"' + name.replace('"', '""') + '"' for name in args.column)
+    sql = f"SELECT {projection} FROM {report.view}"
     filters = []
     params = []
     for operator, value in ((">=", args.from_month), ("<=", args.to_month)):
@@ -156,6 +166,7 @@ def main(argv=None):
     parser.add_argument("--format", choices=("csv", "tsv", "json", "jsonl"), default="csv",
                         help="output format (default: csv)")
     parser.add_argument("--limit", type=positive_int, help="maximum rows to return")
+    parser.add_argument("--column", action="append", help="export a named column (repeat in desired order)")
     parser.add_argument("--offset", type=row_offset, default=0, help="rows to skip before --limit")
     parser.add_argument("--from-month", type=calendar_month, help="first activity month (YYYY-MM)")
     parser.add_argument("--to-month", type=calendar_month, help="last activity month (YYYY-MM)")
