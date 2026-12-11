@@ -127,3 +127,7 @@ Run `python3 analytics/report.py basket-sizes` to see how many invoices contain 
 ## Days between purchases
 
 Run `python3 analytics/report.py purchase-intervals --from-month 2010-01` to measure gaps between distinct purchase dates per customer. Each customer's first recorded day has a null interval. The preceding purchase can fall before the requested month range.
+
+## Order value distribution
+
+Run `python3 analytics/report.py order-values` for monthly minimum, median, mean and maximum invoice totals in cents. The median averages the two middle invoices in an even-sized month and can include half a cent. Only months with dated invoices appear.

@@ -192,6 +192,16 @@ class AnalyticsTests(unittest.TestCase):
                               "FROM AnalyticsPurchaseIntervals ORDER BY CustomerId, PurchaseDay").fetchall()
             self.assertEqual(rows, [(1, None, None), (1, '2020-02-28', 2), (2, None, None)])
 
+    def test_order_values(self):
+        for db in self.databases():
+            db.executemany("INSERT INTO Invoice (InvoiceId, CustomerId, InvoiceDate, Total) "
+                           "VALUES (?, 1, ?, ?)", [(9001, '2030-01-01', 1), (9002, '2030-01-02', 1.01),
+                                                   (9003, '2030-02-01', 1), (9004, '2030-02-01', 2),
+                                                   (9005, '2030-02-01', 12)])
+            rows = db.execute("SELECT MedianCents, MeanCents FROM AnalyticsMonthlyOrderValues "
+                              "WHERE SalesMonth >= '2030-01' ORDER BY SalesMonth").fetchall()
+            self.assertEqual(rows, [(100.5, 100.5), (200, 500)])
+
     def test_idempotent_install(self):
         for db in self.databases():
             before = self.one(db,"SELECT SUM(RevenueCents) FROM AnalyticsCustomerLifetime")

@@ -240,4 +240,19 @@ WITH days AS (
 SELECT CustomerId, PurchaseDay, substr(PurchaseDay, 1, 7) AS PurchaseMonth, PreviousDay,
        CAST(julianday(PurchaseDay) - julianday(PreviousDay) AS INTEGER) AS DaysSincePurchase
 FROM history;
+CREATE VIEW IF NOT EXISTS AnalyticsMonthlyOrderValues AS
+WITH orders AS (
+    SELECT strftime('%Y-%m', InvoiceDate) AS SalesMonth, InvoiceCents
+    FROM AnalyticsInvoiceReconciliation WHERE strftime('%Y-%m', InvoiceDate) IS NOT NULL
+), ranked AS (
+    SELECT SalesMonth, InvoiceCents,
+           ROW_NUMBER() OVER (PARTITION BY SalesMonth ORDER BY InvoiceCents) AS Position,
+           COUNT(*) OVER (PARTITION BY SalesMonth) AS OrdersInMonth
+    FROM orders
+)
+SELECT SalesMonth, COUNT(*) AS InvoiceCount, MIN(InvoiceCents) AS MinCents,
+       AVG(CASE WHEN Position BETWEEN (OrdersInMonth + 1) / 2 AND (OrdersInMonth + 2) / 2
+                THEN InvoiceCents END) AS MedianCents,
+       MAX(InvoiceCents) AS MaxCents, ROUND(AVG(InvoiceCents), 2) AS MeanCents
+FROM ranked GROUP BY SalesMonth;
 COMMIT;
