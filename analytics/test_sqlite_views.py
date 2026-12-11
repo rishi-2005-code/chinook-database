@@ -166,6 +166,19 @@ class AnalyticsTests(unittest.TestCase):
             self.assertEqual(self.one(db, "SELECT SUM(Units) FROM AnalyticsMediaTypeSales"),
                              self.one(db, "SELECT SUM(Quantity) FROM InvoiceLine"))
 
+    def test_basket_sizes(self):
+        for db in self.databases():
+            db.executescript("""
+                DELETE FROM InvoiceLine;
+                DELETE FROM Invoice;
+                INSERT INTO Invoice (InvoiceId, CustomerId, InvoiceDate, Total)
+                VALUES (1, 1, '2020-02-01', 3), (2, 1, '2020-02-01', 0);
+                INSERT INTO InvoiceLine (InvoiceLineId, InvoiceId, TrackId, UnitPrice, Quantity)
+                VALUES (1, 1, 1, 1, 2), (2, 1, 1, 1, 1);
+            """)
+            self.assertEqual(db.execute("SELECT * FROM AnalyticsBasketSizes ORDER BY DistinctTracks").fetchall(),
+                             [(0, 1, 0, 0), (1, 1, 3, 300)])
+
     def test_idempotent_install(self):
         for db in self.databases():
             before = self.one(db,"SELECT SUM(RevenueCents) FROM AnalyticsCustomerLifetime")

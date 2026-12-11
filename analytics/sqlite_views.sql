@@ -218,4 +218,14 @@ SELECT m.MediaTypeId, m.Name AS MediaTypeName, COUNT(t.TrackId) AS CatalogTracks
 FROM MediaType m LEFT JOIN Track t USING (MediaTypeId)
 LEFT JOIN AnalyticsTrackSales s USING (TrackId)
 GROUP BY m.MediaTypeId, m.Name;
+CREATE VIEW IF NOT EXISTS AnalyticsBasketSizes AS
+WITH baskets AS (
+    SELECT i.InvoiceId, COUNT(DISTINCT l.TrackId) AS DistinctTracks
+    FROM Invoice i LEFT JOIN InvoiceLine l USING (InvoiceId)
+    GROUP BY i.InvoiceId
+)
+SELECT b.DistinctTracks, COUNT(*) AS InvoiceCount, SUM(r.Units) AS Units,
+       SUM(r.InvoiceCents) AS RevenueCents
+FROM baskets b JOIN AnalyticsInvoiceReconciliation r USING (InvoiceId)
+GROUP BY b.DistinctTracks;
 COMMIT;

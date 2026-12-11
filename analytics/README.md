@@ -119,3 +119,7 @@ Use `python3 analytics/report.py albums --limit 10` to rank albums by historical
 ## Media formats
 
 Use `python3 analytics/report.py media-types` to compare catalog size, total playing time in milliseconds, units purchased and line revenue across formats. Playing time counts each catalog track once.
+
+## Basket size distribution
+
+Run `python3 analytics/report.py basket-sizes` to see how many invoices contain each number of distinct tracks. Repeated lines and multiple units of the same track count as one selection. The zero-track bucket includes invoices with no lines, and revenue uses invoice totals.
